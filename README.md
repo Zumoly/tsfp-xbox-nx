@@ -19,6 +19,7 @@ Tested on a real Switch (handheld):
 | Arcade | plays, up to 60 fps |
 | Story mode (campaign) | plays; about 40-60 fps depending on the scene (GPU-bound in handheld) |
 | Sound, music, movies | work |
+| Port Menu | Press **−** and **+** together to access it and change aspect ratio, etc, not all menu items tested|
 | Sun / lens-flare flicker | fixed (vertex programs multiply like the Xbox GPU: 0 x anything = 0) |
 | Gyro aim | works on hardware while zoomed: R3 or L toggles it (sensitivity and flips in the port menu, **−** and **+** together) |
 | Cheats menu | off; `CLX_CHEATS=1` in `clx_env.txt` turns on a test list (unlock everything, untested) |
