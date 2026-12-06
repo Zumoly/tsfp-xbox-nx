@@ -124,6 +124,206 @@ void sub_000245C0(void)
 }
 
 
+/* ── Gyro aim (TSFP 12-07) ───────────────────────────────────────
+ *
+ * The player's controls are read by 0x000D2470: the pad record [player
+ * 0x6B93C0] (0x6B93D0 + 0x3C each; sticks as bytes 0..255 at +0x1C..+0x28,
+ * 0x80 = centre) goes through the axis getter 0x00042970 (player, axis 1-6;
+ * -1..1 after the dead zone) into a control packet on its stack, handed to
+ * 0x0017DA00 (player, packet) from 0x000D2B1D. Its modes:
+ *   0x000D2821  the look branch: axes [ctl+0x6C] / [ctl+0x68] (the layout's
+ *               look stick), quadratic curve, 110 / 50 degrees a second, a
+ *               ramp [ctl+0xF80] and the zoom; packet +0 = this frame's yaw
+ *               change, +4 = pitch change, in degrees
+ *   0x000D262D  axes 1-4 as they are into packet +0..+0xC
+ *   0x000D2510  axes 3/4 for another mode
+ * (ctl = [0x7B0C7C]; [ctl+0x1500] = 0 negates the vertical.) The axis
+ * getter's caller says which branch ran; in the look branch the gyro's
+ * degrees are added to the packet's yaw/pitch change -- past the stick's dead
+ * zone, curve and ramp. Signs are learned from the stick: while the right
+ * stick is pushed past half, the packet's sign for "stick right" / "stick
+ * up" is kept (until then right = -, up = +). [gyro] lines in the log;
+ * [ctl] lines count the branches (which one the on-foot controls use). */
+extern void sub_00042970_gen(void);
+extern void sub_0017DA00_gen(void);
+int clx_gyro_aim(float dt, int inverted, float *right, float *up);
+
+static int s_ctl_branch;    /* 1 look (0xD2821), 2 raw sticks (0xD262D), 3 (0xD2510) */
+
+/* Build 12 (HW run 12: 0x000D2470 never ran in play -- 0x4E7944 is the
+ * demo playback flag, so that is not the on-foot path): the gyro goes into
+ * the axis getter itself. Axes 3 / 4 (the right stick, -1..1 after the dead
+ * zone) get the stick deflection that would turn the view as fast as the pad
+ * turns, through the inverse of a square curve with full stick = CLX_GYRO_YAW
+ * (110) / CLX_GYRO_PITCH (50) degrees a second -- the rates 0x000D2821 uses;
+ * TSFP's on-foot aim is not traced yet, so gyro_sens tunes it. Only while
+ * zoomed (R3 toggles it, clx_cheats.c tracks the presses; CLX_GYRO_ZOOM=0:
+ * always). The pad is read at most once per 8 ms and the rate kept, as the
+ * getter runs several times a frame. "[axis]" lines every 10 s count who
+ * asks for the right stick while it is pushed: the aim code, for a later
+ * build to add degrees in it directly. */
+int clx_gyro_zoomed(void);
+
+static float s_gy_rate[2];          /* deg/s right, up (stick-up units) */
+static float s_gy_k[2] = { -1.0f, -1.0f };
+static int s_gy_zoom_only = -1;
+
+static void gyro_rate_tick(void)
+{
+    static struct timespec last;
+    struct timespec now;
+    float dt, right = 0.0f, up = 0.0f;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    dt = last.tv_sec ? (float)(now.tv_sec - last.tv_sec) + (float)(now.tv_nsec - last.tv_nsec) * 1e-9f : 0.0f;
+    if (last.tv_sec && dt < 0.008f)
+        return;
+    last = now;
+    if (s_gy_k[0] < 0.0f) {
+        const char *e = getenv("CLX_GYRO_YAW"), *p = getenv("CLX_GYRO_PITCH"), *z = getenv("CLX_GYRO_ZOOM");
+        s_gy_k[0] = e && atof(e) > 1.0 ? (float)atof(e) : 110.0f;
+        s_gy_k[1] = p && atof(p) > 1.0 ? (float)atof(p) : 50.0f;
+        s_gy_zoom_only = !(z && *z == '0');
+        fprintf(stderr, "[gyro] into the right stick: full stick = %.0f / %.0f deg/s, %s\n",
+                (double)s_gy_k[0], (double)s_gy_k[1], s_gy_zoom_only ? "while zoomed (R3)" : "always");
+    }
+    if (dt <= 0.0f || (s_gy_zoom_only && !clx_gyro_zoomed()) || !clx_gyro_aim(dt, 0, &right, &up)) {
+        s_gy_rate[0] = s_gy_rate[1] = 0.0f;
+        return;
+    }
+    s_gy_rate[0] = right / dt;
+    s_gy_rate[1] = up / dt;
+}
+
+static void axis_hist(uint32_t ra, uint32_t axis, double v)
+{
+    static uint32_t ras[16], cnt[16], axs[16];
+    static time_t t0;
+    static int lines;
+    time_t t = time(NULL);
+    int i;
+    if (fabs(v) > 0.25) {
+        for (i = 0; i < 16 && ras[i] && !(ras[i] == ra && axs[i] == axis); i++)
+            ;
+        if (i < 16) {
+            ras[i] = ra;
+            axs[i] = axis;
+            cnt[i]++;
+        }
+    }
+    if (!t0)
+        t0 = t;
+    if (t - t0 >= 10) {
+        t0 = t;
+        if (ras[0] && lines < 40) {
+            char buf[512];
+            int n = 0;
+            lines++;
+            for (i = 0; i < 16 && ras[i]; i++)
+                n += snprintf(buf + n, sizeof buf - n, " %08X/a%u:%u", ras[i], axs[i], cnt[i]);
+            fprintf(stderr, "[axis] right stick pushed, readers (return/axis:count):%s\n", buf);
+        }
+        memset(ras, 0, sizeof ras);
+        memset(cnt, 0, sizeof cnt);
+    }
+}
+
+void sub_00042970(void)
+{
+    uint32_t ra = MEM32(esp), axis = MEM32(esp + 8);
+    if (ra == 0x000D2875u || ra == 0x000D289Au)
+        s_ctl_branch = 1;
+    else if (ra == 0x000D267Fu || ra == 0x000D268Du)
+        s_ctl_branch = 2;
+    else if (ra == 0x000D253Au || ra == 0x000D2548u)
+        s_ctl_branch = 3;
+    sub_00042970_gen();
+    if (axis == 3 || axis == 4) {
+        double *v = &g_fp_stack[g_fp_top & 7];
+        int i = axis - 3;
+        axis_hist(ra, axis, *v);
+        gyro_rate_tick();
+        if (s_gy_rate[i] != 0.0f) {
+            /* s|s| * K = the stick's rate; add the gyro's and take the root. */
+            double s = *v, q = s * fabs(s) + (double)(s_gy_rate[i] / s_gy_k[i]);
+            *v = q < 0 ? -sqrt(-q) : sqrt(q);
+        }
+    }
+}
+
+static float pkt_f(uint32_t va) { float f; uint32_t u = MEM32(va); memcpy(&f, &u, 4); return f; }
+static void pkt_set(uint32_t va, float f) { uint32_t u; memcpy(&u, &f, 4); MEM32(va) = u; }
+
+static void gyro_packet(uint32_t pkt, int branch)
+{
+    static int yaw_dir = -1, pitch_dir = 1, learned_x, learned_y, lines;
+    static struct timespec last;
+    struct timespec now;
+    float dt, right = 0.0f, up = 0.0f, yaw, pitch;
+    uint32_t ctl = MEM32(0x7B0C7C), rec, rx, ry;
+    int got;
+
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    dt = last.tv_sec ? (float)(now.tv_sec - last.tv_sec) + (float)(now.tv_nsec - last.tv_nsec) * 1e-9f : 0.0f;
+    last = now;
+    if (branch != 1 || !pkt)
+        return;
+    yaw = pkt_f(pkt);
+    pitch = pkt_f(pkt + 4);
+    rec = 0x6B93D0u + 0x3Cu * (MEM32(0x6B93C0) & 3);
+    rx = MEM32(rec + 0x24);
+    ry = MEM32(rec + 0x28);
+    if (rx < 256 && (rx > 0xC0 || rx < 0x40) && fabsf(yaw) > 1e-4f) {
+        int d = ((yaw > 0) == (rx > 0x80)) ? 1 : -1;
+        if (d != yaw_dir || !learned_x)
+            fprintf(stderr, "[gyro] stick right turns the packet's yaw %s\n", d > 0 ? "+" : "-");
+        yaw_dir = d;
+        learned_x = 1;
+    }
+    if (ry < 256 && (ry > 0xC0 || ry < 0x40) && fabsf(pitch) > 1e-4f) {
+        int d = ((pitch > 0) == (ry > 0x80)) ? 1 : -1;
+        if (d != pitch_dir || !learned_y)
+            fprintf(stderr, "[gyro] stick byte up (>0x80) moves the packet's pitch %s (ctl+0x1500 = %u)\n",
+                    d > 0 ? "+" : "-", ctl ? MEM32(ctl + 0x1500) : 0);
+        pitch_dir = d;
+        learned_y = 1;
+    }
+    got = 0;   /* build 12: the gyro goes into the axis getter (sub_00042970) */
+    (void)dt;
+    if (!got)
+        return;
+    pkt_set(pkt, yaw + right * (float)yaw_dir);
+    pkt_set(pkt + 4, pitch + up * (float)pitch_dir);
+    if (got == 2 && lines < 60) {
+        lines++;
+        fprintf(stderr, "[gyro] packet yaw %.3f pitch %.3f -> %.3f %.3f (sticks %u %u, dirs %d %d)\n",
+                (double)yaw, (double)pitch, (double)pkt_f(pkt), (double)pkt_f(pkt + 4),
+                rx, ry, yaw_dir, pitch_dir);
+    }
+}
+
+void sub_0017DA00(void)
+{
+    static unsigned n[4], lines;
+    static time_t t0;
+    if (MEM32(esp) == 0x000D2B1Du) {
+        time_t t = time(NULL);
+        n[s_ctl_branch & 3]++;
+        if (!t0)
+            t0 = t;
+        if (t - t0 >= 10 && lines < 40) {
+            lines++;
+            fprintf(stderr, "[ctl] packets by branch: look %u, raw %u, 0xD2510 %u, other %u\n",
+                    n[1], n[2], n[3], n[0]);
+            n[0] = n[1] = n[2] = n[3] = 0;
+            t0 = t;
+        }
+        gyro_packet(MEM32(esp + 8), s_ctl_branch);
+    }
+    s_ctl_branch = 0;
+    sub_0017DA00_gen();
+}
+
+
 /* ── D3D fence wait, D3D_BlockOnTime (0x003D6870) ────────────
  *
  * stdcall (fence, flags), ret 8. The XDK 5849 D3D device (NFSU2/Carbon's

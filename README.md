@@ -20,8 +20,8 @@ Tested on a real Switch (handheld):
 | Story mode (campaign) | plays; about 40-60 fps depending on the scene (GPU-bound in handheld) |
 | Sound, music, movies | work |
 | Sun / lens-flare flicker | fixed (vertex programs multiply like the Xbox GPU: 0 x anything = 0) |
-| Gyro aim | not yet (the settings exist but are not connected to TSFP's camera yet) |
-| Cheats menu | not yet |
+| Gyro aim | works on hardware while zoomed: R3 or L toggles it (sensitivity and flips in the port menu) |
+| Cheats menu | off; `CLX_CHEATS=1` in `clx_env.txt` turns on a test list (unlock everything, untested) |
 | Network multiplayer, Xbox Live | no |
 
 ## What you need
