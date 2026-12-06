@@ -20,7 +20,7 @@ Tested on a real Switch (handheld):
 | Story mode (campaign) | plays; about 40-60 fps depending on the scene (GPU-bound in handheld) |
 | Sound, music, movies | work |
 | Sun / lens-flare flicker | fixed (vertex programs multiply like the Xbox GPU: 0 x anything = 0) |
-| Gyro aim | works on hardware while zoomed: R3 or L toggles it (sensitivity and flips in the port menu) |
+| Gyro aim | works on hardware while zoomed: R3 or L toggles it (sensitivity and flips in the port menu, **−** and **+** together) |
 | Cheats menu | off; `CLX_CHEATS=1` in `clx_env.txt` turns on a test list (unlock everything, untested) |
 | Network multiplayer, Xbox Live | no |
 
@@ -60,9 +60,18 @@ been re-run end to end for TSFP from a fresh clone. Reports are welcome.
 
 **Do not share what you build:** it contains code generated from the game.
 
+## Controls
+
+- **− and + together**: opens the port menu, at any time in game. It has the render scale,
+  aspect, FXAA, FPS counter, volume, and gyro sensitivity and axis flips.
+  While the menu is open the game gets no input. **−** or **B** closes it and saves
+  `clx_options.txt`.
+- **R3 or L** while zoomed: turns gyro aim on or off.
+- The game's own controls are unchanged from the Xbox version.
+
 ## Settings
 
-- Port menu in game: press **−** and **+** together.
+- Port menu in game: press **−** and **+** together (see Controls).
 - `sdmc:/switch/tsfpx/clx_options.txt`: render scale per mode, aspect, FXAA, anisotropic
   filtering, FPS counter, volume.
 - `sdmc:/switch/tsfpx/clx_env.txt`: runtime switches. `RECOMP_ASYNC_IO=1` is required: the
