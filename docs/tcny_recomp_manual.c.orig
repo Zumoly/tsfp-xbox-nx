@@ -1,0 +1,1175 @@
+/* True Crime: New York City (Xbox, XDK 5849) -- hand-written overrides.
+ *
+ * Started from conker-lr-recomp's src/recomp_manual.c (docs/conker_recomp_manual.c.orig).
+ * Kept: the XDK 5849 library hooks (CRT memmove, D3D fence wait and interrupt
+ * handlers, DirectSound DSP/watchdog, D3D write-combine flush), with TC:NYC's
+ * addresses (docs/HOOKS.md says how each was found). Dropped: Conker's game
+ * patches. */
+/**
+ * Manual function overrides and ICALL diagnostics
+ *
+ * This file provides:
+ *   - recomp_lookup_manual()  : intercept specific Xbox VAs with hand-written code
+ *   - recomp_icall_fail_log() : log when an indirect call target can't be resolved
+ *   - ICALL trace ring buffer  : globals used by the RECOMP_ICALL macro
+ *
+ * The recomp pipeline generates an auto-dispatch table (recomp_lookup) that
+ * resolves most function addresses. recomp_lookup_manual() is called FIRST,
+ * giving you a chance to override any function with a custom implementation.
+ *
+ * Common reasons to add manual overrides:
+ *   - Trace a function to understand call flow (wrap the generated version)
+ *   - Fix a function the lifter translated incorrectly
+ *   - Stub out a function that crashes (return early, set eax to a safe value)
+ *   - Redirect a function to a native implementation (e.g., skip CRT init)
+ *   - Intercept D3D/audio calls for custom rendering or sound
+ */
+
+#include <stdio.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <math.h>
+#include <time.h>
+
+/* The generated register model (g_eax/g_esp are thread-local there) and the
+ * XBOX_PTR/MEM32 accessors; the register names below are its macros. */
+#define RECOMP_GENERATED_CODE
+/* Hand-written functions here do not open with RECOMP_RR_DECL: guest
+ * accesses use the global base, not the lifted code's local copy. */
+#define RECOMP_MB_LOCAL 0
+#include "recomp_funcs.h"
+#include "platform/frame_stats.h"
+#include "clx_settings.h"
+#include "clx_mouse.h"
+
+/* ── ICALL trace ring buffer ───────────────────────────────── */
+
+/*
+ * These globals are written by the RECOMP_ICALL macro (defined in
+ * recomp_types.h) every time an indirect call is dispatched. When a
+ * crash occurs, the VEH handler or recomp_icall_fail_log() can dump
+ * the last 16 call targets to help you trace what happened.
+ *
+ * The runtime owns them: xbox_kernel defines all three in
+ * src/kernel/xbox_memory_layout.c, and recomp_types.h declares them extern.
+ * Declare, do not define -- a definition here as well is a duplicate symbol,
+ * and a project copied from this template failed to link on all three:
+ *
+ *   xbox_memory_layout.obj : error LNK2005: g_icall_count already defined
+ *                            in recomp_manual.obj
+ */
+extern volatile uint32_t g_icall_trace[16];
+extern volatile uint32_t g_icall_trace_idx;
+extern volatile uint64_t g_icall_count;
+
+typedef void (*recomp_func_t)(void);
+
+/* ── Register state (defined in xbox_memory_layout.c) ──────── */
+
+extern ptrdiff_t g_xbox_mem_offset;
+
+/* ══ Library hooks (CRT / D3D / DSOUND) ═══════════════════════════════════
+ *
+ * Copied from FlatOut 2 (XDK 5849, the same library build as Conker). The
+ * mechanism is the same in every XDK title; only the addresses move. No FO2
+ * XBE was at hand for scripts/match_hooks.py, so each address was found by
+ * behaviour and constants (library-hooks.md, "No match") and checked in the
+ * disassembly: `ret N`, the register holding `this`, the constants. How each
+ * was found: see git history. */
+
+/* ── CRT memmove/memcpy ───────────────────────────────────────
+ *
+ * Conker links one copy of the MSVC CRT memmove, 0x00268C10 (FlatOut 2 had
+ * two, 0x00218550 and 0x0021BFD0; memcpy is the same body). Found by its
+ * prologue bytes (55 8B EC 57 56 8B 75 0C 8B 4D 10 8B 7D 08). Their tail and backward-copy paths dispatch
+ * through UnwindDown-style vectors indexed with a *negative* register -- the
+ * table address in the instruction is the end of the table -- which the
+ * lifter's forward table reader cannot follow, so those jumps were lowered
+ * to indirect tail calls into the middle of the function and failed to
+ * resolve: every copy whose length was not a multiple of 4, and every
+ * overlapping backward copy, silently lost its tail.
+ *
+ * Replaced by the host memmove. cdecl (dst, src, count), returns dst, and
+ * esi/edi are preserved, as the original restores them. Generated bodies are
+ * skipped by tools.recomp --exclude-manual reading this file. FlatOut 2 also
+ * had a title-own SSE memcpy (0x001C8380, a computed jump into a movsb run)
+ * replaced the same way. Conker's SSE/MMX copy, 0x0045DB10, has no computed
+ * jumps (plain loops and a tail by bit tests), so it is lifted as is. */
+static void crt_memmove(void)
+{
+    uint32_t dst = MEM32(esp + 4);
+    uint32_t src = MEM32(esp + 8);
+    uint32_t n   = MEM32(esp + 12);
+
+    if (n)
+        memmove((void *)XBOX_PTR(dst), (const void *)XBOX_PTR(src), n);
+    eax = dst;
+    esp += 4;   /* return address; cdecl, the caller pops the arguments */
+}
+
+void sub_00268C10(void) { crt_memmove(); }
+
+
+/* ── D3D fence wait, D3D_BlockOnTime (0x002BCE00) ────────────
+ *
+ * stdcall (fence, flags), ret 8. The XDK 5849 D3D device (NFSU2/Carbon's
+ * code) is reached through the global at 0x002CB3F8 (FO2 0x0024C9D8):
+ *   +0x2C  write sequence, bumped as fences are inserted
+ *   +0x30  pointer to the semaphore the GPU releases as it completes work
+ * and this spins until *(+0x30) catches up with the fence it was asked for.
+ *
+ * Without the pushbuffer executor nothing ever releases the semaphore, so the
+ * GPU is reported caught up. With it (RECOMP_PB_EXEC) the real semaphore is
+ * handed to the executor once and the original wait runs against it.
+ *
+ * Found: the ret-8 function in D3D that loads the device global (the D3D
+ * section's most used global), compares +0x2C with *(+0x30) and spins on
+ * *(+0x30), else waits on the event at +0x1DCC (FO2 0x00240240). */
+#define CLX_D3D_DEVICE_PTR 0x002CB3F8u
+extern void nv2a_pb_set_semaphore_target(uint32_t guest_va);
+extern void sub_002BCE00_gen(void);
+extern uint32_t (*recomp_lat_game_seq)(void);
+extern int xbox_Nv2aExecSleep(void);
+extern int xbox_Nv2aWaitWord(uint32_t va, uint32_t fence, unsigned ms);
+
+/* RECOMP_LAT_TRACE: the fence the frame being built will carry. */
+static uint32_t clx_lat_seq(void)
+{
+    uint32_t dev = MEM32(CLX_D3D_DEVICE_PTR);
+    return dev ? MEM32(dev + 0x2C) : 0;
+}
+
+void sub_002BCE00(void)
+{
+    static int exec = -1, low = -1;
+    uint32_t dev = MEM32(CLX_D3D_DEVICE_PTR);
+    uint32_t sem = dev ? MEM32(dev + 0x30) : 0;
+
+    if (exec < 0) {
+        exec = getenv("RECOMP_PB_EXEC") != NULL;
+        recomp_lat_game_seq = clx_lat_seq;
+    }
+    if (exec) {
+        static uint32_t registered;
+        if (sem && sem != registered) {
+            nv2a_pb_set_semaphore_target(sem);
+            fprintf(stderr, "[D3D] GPU semaphore at 0x%08X\n", sem);
+            registered = sem;
+        }
+        /* Low latency (default; CLX_LOW_LATENCY=0 for the title's own):
+         * Present (0x0053D700) waits on fence[(count - 1) & 1] at +0x1974,
+         * which 0x0053D6C0 stored two Presents ago -- two frames in flight
+         * between reading the pad and the executor. Wait on fence[count & 1]
+         * instead (the last Present's): one frame less of input lag. Same
+         * change as flatout2-sw 7c8478f (MIT toolkit; idea, Conker's own
+         * addresses). Call sites: returns 0x00000000 and 0x00000000. */
+        if (low < 0) {
+            const char *e = getenv("CLX_LOW_LATENCY");
+            low = e && *e == '1';   /* TC:NYC: off until Present's call sites are found */
+            fprintf(stderr, "[D3D] low latency %s\n", low
+                    ? "on: Present waits on the last frame (CLX_LOW_LATENCY=0 off)"
+                    : "off (the title's two frames in flight)");
+        }
+        if (low && dev && (MEM32(esp) == 0x00000000u || MEM32(esp) == 0x00000000u)) {
+            uint32_t last = MEM32(dev + 0x1974 + (MEM32(dev + 0x2478) & 1) * 4);
+            if (last && (int32_t)(last - MEM32(esp + 4)) > 0)
+                MEM32(esp + 4) = last;
+        }
+        {   /* RECOMP_FRAME_STATS: the game thread's wait for GPU progress */
+            struct timespec t0, t1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            /* The lifted function polls *sem until it reaches the fence
+             * (0x0053C2C0: while (seq - fence) < (seq - *sem)): a core at
+             * 100% on a PC, and on the Switch a sleep of at most 250 us a
+             * turn. Sleep until the executor's semaphore release instead
+             * (xbox_Nv2aWaitWord), then run the function, which finds the
+             * fence passed. Only for a fence already submitted (not the
+             * current sequence, which the function would insert first) and
+             * no block callback at +0x19FC (the title's own wait work);
+             * 100 ms at most, then the original wait takes over. Idea from
+             * cdetv's conker-live-recompiled 0.1.4 (MIT); own code. */
+            if (dev && sem && xbox_Nv2aExecSleep()) {
+                static int said;
+                uint32_t fence = MEM32(esp + 4);
+                if (!said++)
+                    fprintf(stderr, "[D3D] GPU-time wait sleeps (CLX_EXEC_SLEEP=0 spins)\n");
+                if ((int32_t)(MEM32(dev + 0x2C) - fence) > 0 && !MEM32(dev + 0x19FC))
+                    xbox_Nv2aWaitWord(sem, fence, 100);
+            }
+            sub_002BCE00_gen();
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            fs_add(FS_GAME_WAIT, (uint64_t)(t1.tv_sec - t0.tv_sec) * 1000000000ull
+                                 + (uint64_t)t1.tv_nsec - (uint64_t)t0.tv_nsec);
+        }
+        return;
+    }
+    if (sem)
+        MEM32(sem) = MEM32(dev + 0x2C);     /* "GPU" is always caught up */
+    eax = 0;
+    esp += 4 + 8;                           /* return address, 2 stdcall args */
+}
+
+
+/* ── D3D interrupt handlers at DISPATCH_LEVEL ────────────────
+ *
+ * D3D services the GPU from its DPC (0x(DPC)) and, with the interrupt
+ * masked, from its own busy-waits (BlockUntilIdle and friends) on the game
+ * thread: both call the vblank handler (0x002C26F0) and the PGRAPH handler
+ * (0x002C2950), which queues flips. On the Xbox the two never interleave --
+ * one is a DPC, the other runs with the interrupt off. Here the DPC runs on
+ * the kernel timer thread, and lifted code hands over the guest lock at any
+ * function entry, so the vblank count could move between D3D computing a
+ * flip's target vblank and checking it. D3D retires a flip only when the
+ * count *equals* its target, so that flip stayed pending forever and
+ * PersistDisplay, which waits for pending flips, never returned: the hang
+ * starting a Quick Race or Career. Run at DISPATCH_LEVEL (the dispatch lock,
+ * kernel_hal.c), neither can be interrupted by the other.
+ *
+ * Raising blocks on the lock that the timer thread holds while it waits for
+ * the guest lock, so the guest lock is let go for the raise, as a kernel
+ * call would; already at DISPATCH (inside the DPC) there is nothing to take.
+ *
+ * Conker: vblank handler 0x002C26F0 (FO2 0x00242AF0), PGRAPH handler
+ * 0x002C2950 (FO2 0x00243060). Found by their register offsets: the vblank
+ * handler writes PCRTC_INTR (+0x600100) and spins on PMC_INTR bit 24 (+0x100);
+ * PGRAPH reads PGRAPH_INTR/NSOURCE (+0x400100/+0x400108). The six callers
+ * call both, as in FO2. Unlike FO2, Conker's LTCG D3D passes the block to
+ * the vblank handler in eax, not ecx (every caller: mov eax, esi/edi). */
+extern uint8_t xbox_KfRaiseIrql(uint8_t irql);
+extern void xbox_KfLowerIrql(uint8_t irql);
+extern uint8_t xbox_CurrentIrql(void);
+extern int xbox_gil_suspend(void);
+extern void xbox_gil_resume(int depth);
+extern void xbox_Nv2aVblankTaken(void);
+
+static uint8_t d3d_isr_enter(void)
+{
+    uint8_t old = xbox_CurrentIrql();
+
+    if (old < 2) {
+        int d = xbox_gil_suspend();
+        old = xbox_KfRaiseIrql(2);
+        xbox_gil_resume(d);
+    }
+    return old;
+}
+
+static void d3d_isr_leave(uint8_t old)
+{
+    if (old < 2)
+        xbox_KfLowerIrql(old);
+}
+
+/* Flips retired by a handler call: D3D's retire index, at +0x1BC of the
+ * block both handlers take (Conker: 0x00540EA0 bumps +0x1BC on a retire,
+ * +0x1C0 is the vblank count) (their own reads index the pending-flip
+ * slots from it). The pushbuffer executor's FLIP_STALL waits on these, as
+ * PGRAPH waits on the retire's PGRAPH_INCREMENT write. */
+extern void nv2a_pb_flip_retired(unsigned n);
+
+/* Vblank handler, block in eax (LTCG). It ends by writing PCRTC_INTR and spinning until
+ * PMC_INTR bit 24 drops. Its callers (the DPC, D3D's busy-waits) have read
+ * the bits before calling it, so this is the vblank being taken: clear them
+ * now, and the spin ends at once instead of holding the guest lock until the
+ * runtime's ack thread comes round. */
+extern void sub_002C26F0_gen(void);
+
+void sub_002C26F0(void)
+{
+    uint32_t blk = eax;
+    /* Read only once at DISPATCH: read before, a retire by the other
+     * handler (DPC thread vs a D3D busy-wait) in between was counted by
+     * both, the executor's flip index ran one off for good, and every
+     * FLIP_STALL then waited out its 250 ms (Carbon, console, 3.7 fps). */
+    uint8_t old = d3d_isr_enter();
+    uint32_t head = MEM32(blk + 0x1BC);
+
+    xbox_Nv2aVblankTaken();
+    sub_002C26F0_gen();
+    nv2a_pb_flip_retired(MEM32(blk + 0x1BC) - head);
+    d3d_isr_leave(old);
+}
+
+/* PGRAPH handler, thiscall, ecx = the device's hardware block (+0 =
+ * 0xFD000000). Reads a software-method trap from PGRAPH_INTR / NSOURCE /
+ * TRAPPED_ADDR / TRAPPED_DATA, acknowledges it by writing PGRAPH_INTR back,
+ * and acts on it: NOP(5) sets the event BlockOnTime sleeps on, a flip trap
+ * queues the flip. The acknowledge is write-1-to-clear on
+ * hardware and a no-op on RAM. Left pending, every turn of a busy-wait took
+ * the same trap again (tens of thousands of flips a second, until the flip
+ * targets were millions of vblanks ahead); guessed from the handler's
+ * PGRAPH_FIFO writes, a trap posted during a call was sometimes dropped (the
+ * fence event never set). So the executor posts traps under a lock held here
+ * around the call, and a call that found one reports it taken, which clears
+ * it (nv2a_pb_exec.c). */
+extern void sub_002C2950_gen(void);
+extern void nv2a_pb_trap_lock(void);
+extern void nv2a_pb_trap_unlock(void);
+extern void nv2a_pb_trap_taken(void);
+extern void nv2a_pb_trap_mark(int out);
+
+void sub_002C2950(void)
+{
+    volatile uint32_t *nv = (volatile uint32_t *)XBOX_PTR(0xFD000000u);
+    uint32_t blk = ecx;
+    uint8_t old = d3d_isr_enter();
+    uint32_t head = MEM32(blk + 0x1BC);     /* at DISPATCH, as above */
+    uint32_t nsource;
+
+    nv2a_pb_trap_lock();
+    nsource = nv[0x400108 / 4];
+    /* The flip trap is NOP((interval << 5) | 1) (0x00541410 case 1: bits 0-2
+     * of param >> 5 = vblanks per flip, bit 3 = immediate). Conker presents
+     * with interval 2, a 30 fps cap; CLX_FPS_CAP=60 rewrites it to 1. */
+    if (nsource && (nv[0x400704 / 4] & 0x1FFC) == 0x100) {
+        static int uncap = -1;
+        uint32_t d = nv[0x400708 / 4];
+        if (uncap < 0) {
+            const char *e = getenv("CLX_FPS_CAP");
+            uncap = e && atoi(e) >= 60;
+        }
+        if (uncap && (d & 0x1F) == 1 && ((d >> 5) & 7) == 2) {
+            static int said;
+            nv[0x400708 / 4] = (d & ~(7u << 5)) | (1u << 5);
+            if (!said++)
+                fprintf(stderr, "[fps] flip interval 2 -> 1 vblank (CLX_FPS_CAP=60)\n");
+        }
+    }
+    if (nsource) nv2a_pb_trap_mark(0);
+    sub_002C2950_gen();
+    if (nsource) nv2a_pb_trap_mark(1);
+    nv2a_pb_flip_retired(MEM32(blk + 0x1BC) - head);   /* a flip queued on its vblank retires at once */
+    if (nsource)
+        nv2a_pb_trap_taken();
+    nv2a_pb_trap_unlock();
+    d3d_isr_leave(old);
+}
+
+
+
+/* ── DirectSound DSP command post (0x0029584F) ───────────────
+ *
+ * thiscall, ecx = the DSP-side object. Copies a command block into the GP
+ * DSP's scratch area, stores the command code at scratch + 0x810, and spins
+ * until the DSP zeroes it (this loop does re-read memory). The scratch block
+ * is ***(this + 8 + 0x10), the same chain the runtime's RECOMP_DSP_ACK notes
+ * describe. There is no DSP, so register the word with the runtime's
+ * completion list before running the original body.
+ *
+ * Conker 0x0029584F (FO2 0x00252E89): the only `add reg, 0x810` in DSOUND,
+ * followed by the store and the `cmp [reg], 0 / jne` spin; ret 4. */
+extern int xbox_ApuDspAckWord(uint32_t va);
+extern void sub_0029584F_gen(void);
+
+void sub_0029584F(void)
+{
+    uint32_t obj = MEM32(ecx + 8);
+    uint32_t blk = obj ? MEM32(obj + 0x10) : 0;
+    uint32_t scratch = blk ? MEM32(blk) : 0;
+
+    if (scratch)
+        xbox_ApuDspAckWord(scratch + 0x810);
+    sub_0029584F_gen();
+}
+
+
+/* ── DirectSound EP watchdog reset (0x00295FD1) ──────────────
+ *
+ * thiscall, no arguments. FlatOut 2's DSOUND (the 5849 build Carbon has, flags 0x400B;
+ * NFSU1/NFSU2 have no such check) ends its per-frame work (FO2 0x0025384B) by
+ * reading a word in the EP DSP's memory through the pointer at 0x0026CF50
+ * (Conker 0x0029EAD0)
+ * (0xFE85A018); the EP firmware keeps 0xCCCCCC there. Anything else means
+ * the DSP died, and it calls this: reset the whole APU (both AC'97
+ * channels, a 10 ms stall). The runtime's DSPs are stubbed and the APU model
+ * reads their memory as 0, so the title reset the APU every frame (~60/s)
+ * and the intro movie, paced by the audio clock, froze on one frame.
+ *
+ * The DSP memory cannot just start holding writes: DSOUND's mailboxes there
+ * "complete" today because they read back 0. So only the watchdog's call
+ * (return address 0x002962B5) is skipped; DirectSound's own resets run.
+ *
+ * Conker 0x00295FD1 (FO2 0x0025360B): the function called when
+ * `cmp dword [[0x0029EAD0]], 0xCCCCCC` fails; it resets both AC'97 channels
+ * (0x004CE34C). The watchdog's call returns to 0x002962B5 (FO2 0x002538EF;
+ * the same distance from the reset function, 0x2E4). */
+extern void sub_00295FD1_gen(void);
+
+void sub_00295FD1(void)
+{
+    if (MEM32(esp) == 0x002962B5u) {
+        esp += 4;                       /* return address; no arguments */
+        return;
+    }
+    sub_00295FD1_gen();
+}
+
+
+
+/* ── DirectSound AC'97 channel reset (0x0029C767; TC:NYC addresses, 11-18: the HW boot spun here 100%) ────────────
+ *
+ * thiscall, ecx = channel object. Sets RR (bit 1) in the channel's NABM
+ * control byte, then waits for the controller to clear it -- except MSVC
+ * hoisted the load out of the loop, so the original reads the byte once and
+ * spins on the register copy forever unless the bit is already clear at that
+ * one read:
+ *
+ *     mov  byte [eax+0xFEC0010B], 2
+ *     mov  cl, [eax+0xFEC0010B]
+ *     and  cl, 2
+ *   L: test cl, cl
+ *     jne  L
+ *
+ * On hardware the reset has completed by then. The Windows runtime answers it
+ * with a write trap on the NABM page; there is no fault handling on POSIX or
+ * Switch, so this is the same function with the reset completing at once.
+ * Everything else -- the lock taken through 0x00291210/0x00291232, the
+ * buffer-descriptor base store, the 0xFEC0017C write for channel 1 and the
+ * 0x0029C571 re-arm -- is as the original does it.
+ *
+ * TC:NYC 0x0029C767 (Conker 0x004CE34C, FO2 0x002596A8), found by `mov byte [eax+0FEC0010Bh], 2`;
+ * the same instructions as FO2's. Lock 0x00291210/0x00291232 (FO2
+ * 0x0024EF10/0x0024EF32), re-arm 0x0029C571 (FO2 0x002594B2), NABM table
+ * 0x0029E478 (FO2 0x0026C8F8), return addresses 0x0029C77B/0x0029C7CE/
+ * 0x0029C7D6. */
+void sub_0029C767(void)
+{
+    uint32_t ebp_saved = g_ebp, frame, chan, nabm;
+
+    PUSH32(esp, ebp_saved);
+    frame = esp;
+    g_ebp = frame;
+    g_seh_ebp = frame;
+    esp -= 8;
+    MEM32(frame - 4) = 0;
+    PUSH32(esp, esi);
+    esi = ecx;
+    chan = esi;
+
+    ecx = frame - 8;
+    PUSH32(esp, 0x0029C77Bu); RECOMP_ABI_CALL(0x00291210u, sub_00291210);
+
+    nabm = MEM32(MEM32(chan) * 4 + 0x0029E478u);
+    MEM8(nabm + 0xFEC0010Bu) = 2;
+    MEM8(nabm + 0xFEC0010Bu) &= (uint8_t)~2u;   /* reset complete */
+    eax = nabm;
+    SET_LO8(ecx, 0);
+
+    MEM32(nabm + 0xFEC00100u) = MEM32(chan + 0x1C);
+    if (MEM32(chan) == 1)
+        MEM32(0xFEC0017Cu) = MEM32(chan + 0x28);
+
+    PUSH32(esp, 1);
+    PUSH32(esp, 1);
+    ecx = chan;
+    PUSH32(esp, MEM8(chan + 0x24));
+    PUSH32(esp, MEM8(chan + 0x25));
+    eax = MEM8(chan + 0x25);
+    g_ebp = frame;
+    g_seh_ebp = frame;
+    PUSH32(esp, 0x0029C7CEu); RECOMP_ABI_CALL(0x0029C571u, sub_0029C571);
+
+    ecx = frame - 8;
+    g_ebp = frame;
+    g_seh_ebp = frame;
+    PUSH32(esp, 0x0029C7D6u); RECOMP_ABI_CALL(0x00291232u, sub_00291232);
+
+    POP32(esp, esi);
+    esp = frame;
+    POP32(esp, ebp_saved);
+    g_ebp = ebp_saved;
+    esp += 4;
+}
+
+
+
+/* ── Per-frame listener walk: guard against corrupt handler slots ────────
+ *
+ * sub_002574A0 walks the list headed by [0x00346B78] (node: +0 next, +8
+ * object; the last node is a sentinel) and, for each object, calls
+ * handler->fn (handler + 4) for its 16 slots at object + 0xC with message 6.
+ * HW run 4 (11-18): right after Shell\PauseMenu.tag loaded, one object's
+ * slots held a handler with fn == 0 and then 0x10C4835B, and the walk
+ * crashed. Until the cause is found: a slot that is not in guest RAM, or
+ * whose fn is not in .text, is logged (first 16) and cleared, which the
+ * walk treats as an empty slot. TCNY_LISTENER_GUARD=0 turns it off. */
+extern void sub_002574A0_gen(void);
+
+static int guest_ram_va(uint32_t a)
+{
+    return (a >= 0x00010000u && a < 0x04000000u) || (a >= 0x80000000u && a < 0x84000000u);
+}
+
+/* Check every object's 16 handler slots; log and clear the bad ones.
+ * `when` says where from: before the walk, or at the walk's null callback. */
+static void tcny_listener_check(const char *when)
+{
+    static unsigned logged;
+    extern volatile uint32_t g_icall_trace[16];
+    extern volatile uint32_t g_icall_trace_idx;
+    uint32_t node = MEM32(0x00346B78u), next, obj, slot, h, fn;
+    unsigned n = 0, i, k, ti = g_icall_trace_idx;
+
+    while (node && guest_ram_va(node) && (next = MEM32(node)) != 0 && n++ < 4096) {
+        obj = MEM32(node + 8);
+        if (obj && !guest_ram_va(obj)) {
+            if (logged++ < 24)
+                fprintf(stderr, "[tcny] listener guard (%s): node 0x%08X has object 0x%08X"
+                        " outside guest RAM\n", when, node, obj);
+        } else if (obj) {
+            int bad = 0;
+            for (i = 0; i < 16; i++) {
+                h = MEM32(obj + 0xC + i * 4);
+                fn = (h && guest_ram_va(h)) ? MEM32(h + 4) : 0;
+                if (h && !(guest_ram_va(h) && fn >= 0x00012000u && fn < 0x002D28C0u))
+                    bad = 1;
+            }
+            if (bad) {
+                if (logged++ < 24) {
+                    fprintf(stderr, "[tcny] listener guard (%s): node 0x%08X obj 0x%08X"
+                            " (obj+0..8: %08X %08X %08X) last ICALLs", when, node, obj,
+                            MEM32(obj), MEM32(obj + 4), MEM32(obj + 8));
+                    for (k = 4; k >= 1; k--)
+                        fprintf(stderr, " %08X", g_icall_trace[(ti - k) & 15]);
+                    fprintf(stderr, "\n  slots:");
+                    for (i = 0; i < 16; i++) {
+                        h = MEM32(obj + 0xC + i * 4);
+                        fprintf(stderr, " %08X/%08X", h,
+                                (h && guest_ram_va(h)) ? MEM32(h + 4) : 0);
+                    }
+                    fprintf(stderr, "\n");
+                }
+                for (i = 0; i < 16; i++) {
+                    slot = obj + 0xC + i * 4;
+                    h = MEM32(slot);
+                    fn = (h && guest_ram_va(h)) ? MEM32(h + 4) : 0;
+                    if (h && !(guest_ram_va(h) && fn >= 0x00012000u && fn < 0x002D28C0u))
+                        MEM32(slot) = 0;
+                }
+            }
+        }
+        node = next;
+    }
+}
+
+static int s_listener_guard = -1;
+
+static int listener_guard_on(void)
+{
+    if (s_listener_guard < 0) {
+        const char *e = getenv("TCNY_LISTENER_GUARD");
+        s_listener_guard = !(e && *e == '0');
+    }
+    return s_listener_guard;
+}
+
+void sub_002574A0(void)
+{
+    if (listener_guard_on())
+        tcny_listener_check("before walk");
+    sub_002574A0_gen();
+}
+
+
+/* ── File layer: completed-callback ring must not overflow ───────────────
+ *
+ * The game's buffered file layer queues each finished request's callback
+ * {fn, arg} in a ring of 48 twelve-byte nodes (0x004D48B8..0x004D4AF8; write
+ * cursor [0x004D48A8], read cursor [0x004D48A4]); sub_0024BEA0 runs and clears
+ * them once per frame. On the console DVD reads finish over many frames. Here
+ * every read finishes inside the call that issues it, so loading a mission
+ * (hundreds of asset requests in one frame) wrapped the ring and overwrote
+ * callbacks that had not run: assets 0x40/0x41 stayed "in flight" forever and
+ * the first mission's loading screen never ended (Switch + PC, 11-19).
+ * sub_0024C020 (thiscall file entry, arg request) is the writer: when the node
+ * it is about to fill still holds a callback, run the dispatcher first.
+ * TCNY_CB_RING_FIX=0 turns it off. */
+extern void sub_0024C020_gen(void);
+extern void sub_0024BEA0(void);
+static void tcny_spline_selftest(void);
+void sub_0024C020(void)
+{
+    static int on = -1;
+    uint32_t req = MEM32(esp + 4);
+    if (on < 0) {
+        const char *e = getenv("TCNY_CB_RING_FIX");
+        on = !(e && *e == '0');
+        e = getenv("TCNY_SPLINE_SELFTEST");
+        if (e && *e == '1') {
+            uint32_t s_eax = eax, s_ecx = ecx, s_edx = edx;
+            tcny_spline_selftest();
+            eax = s_eax; ecx = s_ecx; edx = s_edx;
+            req = MEM32(esp + 4);
+        }
+    }
+    if (on && req && MEM32(req + 0x44)) {
+        uint32_t node = MEM32(0x004D48A8u);
+        if (node && MEM32(node + 8)) {
+            static unsigned said;
+            uint32_t s_eax = eax, s_ecx = ecx, s_edx = edx;
+            if (said++ < 4)
+                fprintf(stderr, "[tcny] file callback ring full: running pending callbacks early\n");
+            PUSH32(esp, 0x0024C020u);
+            RECOMP_ABI_CALL(0x0024BEA0u, sub_0024BEA0);
+            eax = s_eax; ecx = s_ecx; edx = s_edx;
+        }
+    }
+    sub_0024C020_gen();
+}
+
+/* ── D3D write-combine flush (0x002BD300) ───────────────────
+ *
+ * Sets PFB +0x100410 bit 16 and spins until the hardware clears it, after
+ * an sfence. Guest memory here is coherent: there is nothing to flush, and
+ * the spin only ended when the runtime's spin waits timed out. The PGRAPH
+ * handler calls it for every NOP(12)/(13) trap (Eden: ~1000 traps/s, 410 us
+ * each, 52% of the executor's time spent waiting for the handler), and the
+ * main thread spent ~12% here. Same registers on return, no write, no spin. */
+void sub_002BD300(void)
+{
+    eax = MEM32(MEM32(0x002CB3F8u) + 0x1C28);   /* the PFB base, as it left it */
+    ecx = 0x10000;
+    esp += 4;                                   /* ret */
+}
+
+
+/* ── Manual function overrides ─────────────────────────────── */
+
+/*
+ * Return a function pointer to override the given Xbox VA, or NULL
+ * to fall through to the auto-generated dispatch table.
+ *
+ * This is called on every indirect call (RECOMP_ICALL) and every
+ * direct call through the dispatch table, so keep it fast. A chain
+ * of if-statements on uint32_t compiles to a simple comparison
+ * sequence; for large override tables, consider a sorted array
+ * with binary search.
+ *
+ * Examples of common override patterns:
+ *
+ *   // Trace wrapper: log entry/exit around the generated function
+ *   extern void sub_00012345(void);
+ *   static void traced_sub_00012345(void) {
+ *       fprintf(stderr, "[TRACE] sub_00012345 entered, eax=0x%08X\n", g_eax);
+ *       sub_00012345();
+ *       fprintf(stderr, "[TRACE] sub_00012345 returned, eax=0x%08X\n", g_eax);
+ *   }
+ *
+ *   // Stub: skip a function entirely (return 0 in eax)
+ *   static void stub_00067890(void) {
+ *       g_eax = 0;
+ *   }
+ *
+ *   // Fix: replace a broken lifted function with correct C
+ *   static void fixed_sub_000ABCDE(void) {
+ *       // Read arguments from stack/registers per calling convention
+ *       uint32_t arg1 = g_ecx;
+ *       uint32_t arg2 = MEM32(g_esp + 4);
+ *       // ... correct implementation ...
+ *       g_eax = result;
+ *   }
+ */
+recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
+{
+    /*
+     * TODO: Add your overrides here. Examples:
+     *
+     * if (xbox_va == 0x00012345) return traced_sub_00012345;
+     * if (xbox_va == 0x00067890) return stub_00067890;
+     * if (xbox_va == 0x000ABCDE) return fixed_sub_000ABCDE;
+     */
+
+    (void)xbox_va;
+    return (recomp_func_t)0;
+}
+
+/* ── ICALL failure logging ─────────────────────────────────── */
+
+/*
+ * Called when RECOMP_ICALL cannot resolve a target address.
+ * This usually means one of:
+ *   - A vtable dispatch to an address not in the dispatch table
+ *   - A function pointer loaded from uninitialized or corrupt memory
+ *   - A kernel thunk address that the bridge doesn't handle
+ *
+ * During early bring-up you will see many of these. Most are harmless
+ * (the ICALL macro pops the dummy return address and continues).
+ * Focus on the ones that cause crashes or incorrect behavior.
+ */
+void recomp_icall_fail_log(uint32_t va)
+{
+    fprintf(stderr, "[ICALL] Failed to resolve VA 0x%08X (total calls: %llu)\n",
+            va, (unsigned long long)g_icall_count);
+
+    /* Dump last 16 call targets from the ring buffer */
+    fprintf(stderr, "  Recent ICALL targets:\n");
+    for (int i = 0; i < 16; i++) {
+        int idx = (g_icall_trace_idx - 16 + i) & 15;
+        if (g_icall_trace[idx])
+            fprintf(stderr, "    [%2d] 0x%08X\n", i, g_icall_trace[idx]);
+    }
+    fflush(stderr);
+}
+
+/* An indirect call whose target is not code: a null or wild function pointer.
+ *
+ * Skipping these is right -- calling a data address is worse -- but skipping
+ * them *silently* is not. They almost always arrive inside a loop, so the
+ * symptom is a hang with no output rather than a diagnosable null vtable call.
+ *
+ * Rate-limited per address: a spin can produce millions of these, and the
+ * useful information is which addresses occur, not how often.
+ */
+void recomp_icall_not_code_log(uint32_t va)
+{
+    /* TC:NYC: the listener walk (sub_002574A0) reached a handler whose fn
+     * is 0: its return address 0x002575C7 is on the stack. Log the object,
+     * clear its bad slots; the walk re-reads each slot, so it goes on safely. */
+    if (va == 0 && MEM32(esp) == 0x002575C7u && listener_guard_on())
+        tcny_listener_check("null callback in walk");
+    enum { SLOTS = 16 };
+    static uint32_t seen[SLOTS];
+    static uint64_t hits[SLOTS];
+    static int count;
+    int i;
+
+    for (i = 0; i < count; i++)
+        if (seen[i] == va)
+            break;
+    if (i == count) {
+        if (count == SLOTS)
+            return;
+        seen[count] = va;
+        hits[count] = 0;
+        count++;
+    }
+    hits[i]++;
+    /* Report at 1, 10, 100, 1000 ... rather than once. A single line says a
+     * wild pointer was skipped; the progression says it is being skipped in a
+     * loop, which is the difference between a curiosity and the reason the
+     * title is hung. */
+    {
+        uint64_t n = hits[i];
+        while (n >= 10 && n % 10 == 0)
+            n /= 10;
+        if (n != 1)
+            return;
+    }
+    fprintf(stderr, "[ICALL] target 0x%08X is not code -- skipped %llu time(s) "
+                    "(null or wild function pointer, at call #%llu)\n",
+            va, (unsigned long long)hits[i],
+            (unsigned long long)g_icall_count);
+    fflush(stderr);
+}
+
+/* ── Untranslated instructions ───────────────────────────────────────────
+ *
+ * The lifter emits RECOMP_UNIMPL(text, va) at every instruction it has no
+ * translation for, in place of the bare comment it used to leave. The
+ * instruction is still a no-op; this only stops the omission being silent.
+ * RECOMP_UNIMPL_TRAP=1 aborts at the first hit, at the guest address of the
+ * cause rather than wherever the damage surfaces. */
+#include <stdlib.h>
+
+void recomp_unimpl(const char *text, uint32_t va)
+{
+    static int printed;
+    const char *trap = getenv("RECOMP_UNIMPL_TRAP");
+    int stop = trap && *trap && *trap != '0';
+
+    if (printed < 50 || stop) {
+        printed++;
+        fprintf(stderr,
+                "[UNIMPL] untranslated instruction REACHED: `%s` at 0x%08X"
+                " (a no-op; set RECOMP_UNIMPL_TRAP=1 to stop here)\n",
+                text, va);
+        fflush(stderr);
+    }
+    if (stop) abort();
+}
+
+/* The camera's right-stick response curve (0x002F9E50 reads this table at
+ * 0x00747798: six (input, output) pairs). Its first segment is a deadzone:
+ * input below 0.4 gives 0, so a small mouse pulse did nothing. While the
+ * mouse is captured, replace it with a straight line; restore the game's
+ * table when the mouse is released, so a real pad keeps its own feel.
+ * (PC mouse camera, clx_mouse.c; from blackn0x's PR 3.) */
+
+/* ── Conker-only hooks other modules still call (no-ops for TC:NYC) ── */
+void clx_camera_curve_mouse(int on) { (void)on; }
+int32_t clx_bubble_wrap(void) { return 40; }
+int32_t clx_bubble_line_limit(void) { return 6; }
+float clx_bubble_height(void) { return 240.0f; }
+
+/* ── Closest point on a spline, with an iteration cap (0x002600A0) ────────
+ *
+ * thiscall (ecx = spline {int count, vec4 *points}), args: const vec4 *query,
+ * float *out_dist, vec4 *out_point, float t; ret 0x10; result (the t of the
+ * closest point) in st0. It walks t by a step that flips and halves when the
+ * distance gets worse, and leaves only when it got worse with |step| below
+ * 0x002D2B34. A NaN distance never compares worse, so it never leaves: HW
+ * build 12 froze at the first city mission (after the precinct training,
+ * LeavingPrecinct.CIN -> car) with 100% of the main thread here, called from
+ * sub_00040590 (vehicle on a path). Same logic natively (single-precision
+ * SSE math, no contraction) plus a cap that ends the walk and logs the inputs.
+ * TCNY_SPLINE_CHECK=1 runs the generated original as well and logs any
+ * difference (the generated result is kept). */
+extern void sub_002600A0_gen(void);
+extern void sub_0025FF30(void);
+extern void sub_0025FD90(void);
+
+static void tcny_spline_eval(uint32_t spl, uint32_t out, float t)
+{
+    uint32_t tb;
+    memcpy(&tb, &t, 4);
+    PUSH32(esp, tb);
+    PUSH32(esp, out);
+    PUSH32(esp, 0x002601B7u);
+    ecx = spl;
+    RECOMP_ABI_CALL(0x0025FF30u, sub_0025FF30);
+}
+
+__attribute__((optimize("fp-contract=off")))
+static float tcny_dist2(uint32_t p, uint32_t q)
+{
+    volatile float dx = MEMF(p) - MEMF(q), dy = MEMF(p + 4) - MEMF(q + 4),
+                   dz = MEMF(p + 8) - MEMF(q + 8);
+    volatile float xx = dx * dx, yy = dy * dy, zz = dz * dz;
+    volatile float a = xx + zz, b = yy + 0.0f;
+    return a + b;
+}
+
+__attribute__((optimize("fp-contract=off")))
+static void tcny_spline_native(void)
+{
+    uint32_t entry = esp, spl = ecx;
+    uint32_t q = MEM32(entry + 4), outd = MEM32(entry + 8), outp = MEM32(entry + 12);
+    float t = MEMF(entry + 16), step, best, d, r, v, n3f;
+    uint32_t s_ebx = ebx, s_esi = esi, s_edi = edi, s_ebp = g_ebp;
+    uint32_t base, tmp, bestp[4];
+    unsigned long iter = 0, flat = 0;
+    double res;
+
+    if ((int32_t)MEM32(spl) <= 0 || MEM32(spl + 4) == 0) {
+        res = MEMF(0x002D2CACu);
+        goto done;
+    }
+    base = ((entry - 0x40u) & ~15u);
+    tmp = base;                   /* 16 bytes for the evaluated point */
+    esp = base - 0x10u;
+    if (0.0f > t) {
+        uint32_t s = esp;
+        PUSH32(esp, 0); PUSH32(esp, 0); PUSH32(esp, q);
+        PUSH32(esp, 0x002600D7u);
+        ecx = spl;
+        RECOMP_ABI_CALL(0x0025FD90u, sub_0025FD90);
+        esp = s;
+        {
+            double *st = _rr->r_fp_stack;
+            int top = _rr->r_fp_top;
+            double x = RECOMP_FP_PC(st[top] * (double)MEMF(0x002D3C44u));
+            _rr->r_fp_top = (top + 1) & 7;
+            t = (float)x;
+        }
+    }
+    step = MEMF(0x002D2AD4u);
+    tcny_spline_eval(spl, tmp, t);
+    for (int i = 0; i < 4; i++) bestp[i] = MEM32(tmp + i * 4);
+    d = tcny_dist2(tmp, q);
+    for (;;) {
+        float t2, c;
+        best = d;
+        n3f = (float)((int32_t)MEM32(spl) / 3);
+        t2 = step + t;
+        t = t2;
+        c = (t2 > 0.0f) ? t2 : 0.0f;
+        c = (n3f > c) ? c : n3f;
+        if (!(t2 == c)) {
+            step = step * MEMF(0x002E1C8Cu);
+            t = c;
+        }
+        tcny_spline_eval(spl, tmp, t);
+        d = tcny_dist2(tmp, q);
+        if (d > best) {
+            if ((double)MEMF(0x002D2B34u) > fabs((double)step))
+                break;
+            step = step * MEMF(0x002E1C8Cu);
+        }
+        for (int i = 0; i < 4; i++) bestp[i] = MEM32(tmp + i * 4);
+        /* equal or NaN distances are what keep it walking forever */
+        if (d < best || d > best) flat = 0; else flat++;
+        if (++iter >= 100000 || flat >= 1000) {
+            static unsigned said;
+            if (said++ < 4) {
+                uint32_t pts = MEM32(spl + 4);
+                fprintf(stderr, "[tcny] spline search capped: spline 0x%08X count %d pts 0x%08X"
+                        " query (%g %g %g) t %g step %g dist2 %g best %g; p0 (%g %g %g) p1 (%g %g %g)\n",
+                        spl, (int32_t)MEM32(spl), pts, MEMF(q), MEMF(q + 4), MEMF(q + 8),
+                        t, step, d, best, MEMF(pts), MEMF(pts + 4), MEMF(pts + 8),
+                        MEMF(pts + 16), MEMF(pts + 20), MEMF(pts + 24));
+                fflush(stderr);
+            }
+            break;
+        }
+    }
+    r = t - step;
+    if (outd) MEMF(outd) = (float)sqrt((double)best);
+    if (outp) for (int i = 0; i < 4; i++) MEM32(outp + i * 4) = bestp[i];
+    n3f = (float)((int32_t)MEM32(spl) / 3);
+    v = (r > 0.0f) ? r : 0.0f;
+    v = (n3f > v) ? v : n3f;
+    res = v;
+done:
+    ebx = s_ebx; esi = s_esi; edi = s_edi; g_ebp = s_ebp;
+    _rr->r_fp_top = (_rr->r_fp_top + 7) & 7;
+    _rr->r_fp_stack[_rr->r_fp_top] = res;
+    esp = entry + 20;
+}
+
+void sub_002600A0(void)
+{
+    static int check = -1;
+    if (check < 0) {
+        const char *e = getenv("TCNY_SPLINE_CHECK");
+        check = (e && *e == '1');
+    }
+    if (!check) {
+        tcny_spline_native();
+        return;
+    }
+    {
+        uint32_t entry = esp, s_ecx = ecx, s_ebx = ebx, s_esi = esi, s_edi = edi, s_ebp = g_ebp;
+        uint32_t outd = MEM32(entry + 8), outp = MEM32(entry + 12);
+        uint32_t od0 = outd ? MEM32(outd) : 0, op0[4] = {0}, nd = 0, np[4] = {0};
+        int top0 = _rr->r_fp_top;
+        double nres, gres;
+        static unsigned calls, bad;
+        if (outp) for (int i = 0; i < 4; i++) op0[i] = MEM32(outp + i * 4);
+        tcny_spline_native();
+        nres = _rr->r_fp_stack[_rr->r_fp_top];
+        if (outd) nd = MEM32(outd);
+        if (outp) for (int i = 0; i < 4; i++) np[i] = MEM32(outp + i * 4);
+        /* back to the entry state, then the original */
+        _rr->r_fp_top = top0;
+        esp = entry; ecx = s_ecx; ebx = s_ebx; esi = s_esi; edi = s_edi; g_ebp = s_ebp;
+        if (outd) MEM32(outd) = od0;
+        if (outp) for (int i = 0; i < 4; i++) MEM32(outp + i * 4) = op0[i];
+        sub_002600A0_gen();
+        gres = _rr->r_fp_stack[_rr->r_fp_top];
+        calls++;
+        if (memcmp(&nres, &gres, sizeof nres) || (outd && nd != MEM32(outd)) ||
+            (outp && memcmp(np, (void *)XBOX_PTR(outp), 16))) {
+            if (bad++ < 20)
+                fprintf(stderr, "[tcny] spline check MISMATCH #%u (call %u): native %g gen %g\n",
+                        bad, calls, nres, gres);
+        } else if ((calls & (calls - 1)) == 0) {
+            fprintf(stderr, "[tcny] spline check: %u calls match\n", calls);
+        }
+    }
+}
+
+/* TCNY_SPLINE_SELFTEST=1: compare tcny_spline_native with the generated
+ * sub_002600A0 on made-up splines (smooth, degenerate, NaN), once, from the
+ * file layer hook. Prints a summary line. */
+uint32_t xbox_HeapAlloc(uint32_t size, uint32_t alignment);
+static void tcny_spline_selftest(void)
+{
+    uint32_t blk = xbox_HeapAlloc(0x2000, 16), spl = blk, pts = blk + 0x40;
+    uint32_t q = blk + 0x1000, outd = blk + 0x1010, outp = blk + 0x1020;
+    unsigned runs = 0, bad = 0, seed = 12345;
+    if (!blk) return;
+    for (int kind = 0; kind < 4; kind++) {
+        int segs = 4 + kind * 3;
+        MEM32(spl) = (uint32_t)(segs * 3);
+        MEM32(spl + 4) = pts;
+        for (int i = 0; i < segs * 3 + 4; i++) {
+            float x = (float)i * 3.0f, y = 0.5f * (float)(i % 5), z = (float)(i * i) * 0.25f;
+            if (kind == 1) x = y = z = 7.0f;                   /* degenerate */
+            MEMF(pts + i * 16) = x; MEMF(pts + i * 16 + 4) = y;
+            MEMF(pts + i * 16 + 8) = z; MEMF(pts + i * 16 + 12) = 1.0f;
+        }
+        if (kind == 3) MEM32(pts + 5 * 16) = 0x7FC00000u;      /* a NaN point */
+        for (int k = 0; k < 64; k++) {
+            uint32_t s_esp = esp, s_ebx = ebx, s_esi = esi, s_edi = edi;
+            float tq;
+            double nres, gres;
+            uint32_t nd, np[4], gd, gp[4];
+            seed = seed * 1103515245u + 12345u;
+            MEMF(q) = (float)(seed >> 16 & 0xFF) * 0.4f; MEMF(q + 4) = 1.0f;
+            MEMF(q + 8) = (float)(seed >> 8 & 0xFF) * 0.7f; MEMF(q + 12) = 0.0f;
+            tq = (k & 7) == 0 ? -1.0f : (float)(seed >> 24 & 0x1F) * 0.37f;
+            if (kind == 1 || kind == 3) {
+                /* these may not converge: only check that the cap ends them */
+            }
+            MEM32(outd) = 0; for (int i = 0; i < 4; i++) MEM32(outp + i * 4) = 0;
+            #define TCNY_PUSH_ARGS() do { uint32_t tb; memcpy(&tb, &tq, 4); \
+                PUSH32(esp, tb); PUSH32(esp, outp); PUSH32(esp, outd); PUSH32(esp, q); \
+                PUSH32(esp, 0x000405C9u); ecx = spl; } while (0)
+            TCNY_PUSH_ARGS();
+            tcny_spline_native();
+            nres = _rr->r_fp_stack[_rr->r_fp_top]; _rr->r_fp_top = (_rr->r_fp_top + 1) & 7;
+            nd = MEM32(outd); for (int i = 0; i < 4; i++) np[i] = MEM32(outp + i * 4);
+            if (esp != s_esp || ebx != s_ebx || esi != s_esi || edi != s_edi) bad++;
+            esp = s_esp;
+            runs++;
+            if (kind == 1 || kind == 3)
+                continue;                 /* the original may loop forever here */
+            MEM32(outd) = 0; for (int i = 0; i < 4; i++) MEM32(outp + i * 4) = 0;
+            TCNY_PUSH_ARGS();
+            RECOMP_ABI_CALL(0x002600A0u, sub_002600A0_gen);
+            gres = _rr->r_fp_stack[_rr->r_fp_top]; _rr->r_fp_top = (_rr->r_fp_top + 1) & 7;
+            gd = MEM32(outd); for (int i = 0; i < 4; i++) gp[i] = MEM32(outp + i * 4);
+            if (esp != s_esp) bad++;
+            esp = s_esp; ebx = s_ebx; esi = s_esi; edi = s_edi;
+            if (memcmp(&nres, &gres, 8) || nd != gd || memcmp(np, gp, 16)) {
+                if (bad++ < 10)
+                    fprintf(stderr, "[tcny] spline selftest MISMATCH kind %d k %d: native %.9g gen %.9g d %08X/%08X\n",
+                            kind, k, nres, gres, nd, gd);
+            }
+            #undef TCNY_PUSH_ARGS
+        }
+    }
+    fprintf(stderr, "[tcny] spline selftest: %u runs, %u mismatches\n", runs, bad);
+    fflush(stderr);
+}
+
+/* ── Probe: diffuse current value set to black (0x002BC920 / 0x002BC980) ──
+ * TC_TINT_PROBE=1 logs, once per distinct caller chain and alpha, where
+ * SetVertexData4ub(3, 0,0,0, a) or SetVertexDataColor(3, 0x00xxxxxx black)
+ * is called: the return address and the guest stack's code addresses. City
+ * walls drew black (11-20, PC + Switch) with that tint (bring-up probe). */
+static void tcny_tint_probe(const char *what, uint32_t alpha)
+{
+    static uint32_t seen[64];
+    static unsigned nseen;
+    uint32_t key = MEM32(esp) ^ (alpha << 24), k, i;
+    for (k = 4; k < 64; k += 4) {
+        uint32_t w = MEM32(esp + k);
+        if (w >= 0x00012000u && w < 0x0027F640u) { key ^= w * 2654435761u; break; }
+    }
+    for (i = 0; i < nseen; i++)
+        if (seen[i] == key) return;
+    if (nseen < 64) seen[nseen++] = key; else return;
+    fprintf(stderr, "[tint0] %s a=%02X ret %08X code on stack:", what, alpha, MEM32(esp));
+    for (k = 4; k < 200; k += 4) {
+        uint32_t w = MEM32(esp + k);
+        if (w >= 0x00012000u && w < 0x0027F640u)
+            fprintf(stderr, " %08X", w);
+    }
+    fprintf(stderr, "\n");
+}
+static int tcny_tint_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("TC_TINT_PROBE");
+        on = e && *e == '1';
+    }
+    return on;
+}
+extern void sub_002BC920_gen(void);
+void sub_002BC920(void)
+{
+    if (tcny_tint_on() && MEM32(esp + 4) == 3 && !(MEM8(esp + 8) | MEM8(esp + 12) | MEM8(esp + 16)))
+        tcny_tint_probe("4ub", MEM8(esp + 20));
+    sub_002BC920_gen();
+}
+extern void sub_002BC980_gen(void);
+void sub_002BC980(void)
+{
+    if (tcny_tint_on() && MEM32(esp + 4) == 3 && !(MEM32(esp + 8) & 0x00FFFFFFu))
+        tcny_tint_probe("color", MEM32(esp + 8) >> 24);
+    sub_002BC980_gen();
+}
+
+/* ── 4x4 matrix multiply (0x0024C6E0), native ─────────────────────────────
+ *
+ * cdecl (out, b, a), returns out in eax: out row i = a[i].x * b row 0 +
+ * a[i].y * b row 1 + a[i].z * b row 2 + a[i].w * b row 3 (SSE, movaps/shufps/
+ * mulps/addps). 4.2% of the game thread's own time on HW (hw44, build 39):
+ * it is called for every transform. Same single-precision products and the
+ * same order of the additions as the original (row 2 adds in another order
+ * than the others), so the results are bit for bit the same; b is read whole
+ * first and each row of a just before its row of out is written, as there,
+ * so out may be a or b. xmm0-7 are left as the original leaves them (some
+ * callers are hand-written SSE and might keep using xmm4-7, b's rows).
+ * TCNY_MATMUL_GEN=1 runs the generated original instead. */
+extern void sub_0024C6E0_gen(void);
+
+__attribute__((optimize("fp-contract=off")))
+void sub_0024C6E0(void)
+{
+    static int gen = -1;
+    uint32_t out, pb, pa;
+    float b[16];
+    int r;
+    if (gen < 0) {
+        const char *e = getenv("TCNY_MATMUL_GEN");
+        gen = e && *e == '1' ? 1 : e && *e == '2' ? 2 : 0;
+    }
+    if (gen == 2) {
+        /* TCNY_MATMUL_GEN=2: check mode. Compute the native result from
+         * the inputs, run the original, compare the 16 floats bit for bit. */
+        static unsigned calls, bad;
+        uint32_t o = MEM32(esp + 4), qb = MEM32(esp + 8), qa = MEM32(esp + 0xC);
+        float bb[16], aa[16], want[16], got[16];
+        int c;
+        memcpy(bb, (const void *)XBOX_PTR(qb), sizeof bb);
+        memcpy(aa, (const void *)XBOX_PTR(qa), sizeof aa);
+        for (r = 0; r < 4; r++)
+            for (c = 0; c < 4; c++) {
+                float p0 = aa[r * 4] * bb[c], p1 = aa[r * 4 + 1] * bb[4 + c];
+                float p2 = aa[r * 4 + 2] * bb[8 + c], p3 = aa[r * 4 + 3] * bb[12 + c];
+                want[r * 4 + c] = r == 2 ? ((p0 + p1) + p3) + p2 : (p0 + p1) + (p2 + p3);
+            }
+        sub_0024C6E0_gen();
+        memcpy(got, (const void *)XBOX_PTR(o), sizeof got);
+        calls++;
+        if (memcmp(want, got, sizeof got)) {
+            if (++bad <= 20)
+                fprintf(stderr, "[matmul] MISMATCH call %u out %08X a %08X b %08X: want %g %g %g %g got %g %g %g %g\n",
+                        calls, o, qa, qb, want[12], want[13], want[14], want[15],
+                        got[12], got[13], got[14], got[15]);
+        }
+        if ((calls & 0xFFFFF) == 0)
+            fprintf(stderr, "[matmul] %u calls, %u mismatches\n", calls, bad);
+        return;
+    }
+    if (gen) {
+        sub_0024C6E0_gen();
+        return;
+    }
+    out = MEM32(esp + 4);
+    pb = MEM32(esp + 8);
+    pa = MEM32(esp + 0xC);
+    memcpy(b, (const void *)XBOX_PTR(pb), sizeof b);
+    for (r = 0; r < 4; r++) {
+        float a[4], o[4];
+        int c;
+        memcpy(a, (const void *)XBOX_PTR(pa + r * 16), sizeof a);
+        for (c = 0; c < 4; c++) {
+            float p0 = a[0] * b[c], p1 = a[1] * b[4 + c];
+            float p2 = a[2] * b[8 + c], p3 = a[3] * b[12 + c];
+            o[c] = r == 2 ? ((p0 + p1) + p3) + p2 : (p0 + p1) + (p2 + p3);
+            if (r == 3) {               /* the original's last register values */
+                _rr->r_xmm[0].f[c] = p2;
+                _rr->r_xmm[1].f[c] = p0;
+                _rr->r_xmm[2].f[c] = p3 + p2;
+            }
+        }
+        memcpy((void *)XBOX_PTR(out + r * 16), o, sizeof o);
+        if (r == 3)
+            memcpy(_rr->r_xmm[3].f, o, sizeof o);
+    }
+    /* xmm4-7: b's rows, as the original left them */
+    memcpy(_rr->r_xmm[4].f, b, 16);
+    memcpy(_rr->r_xmm[5].f, b + 4, 16);
+    memcpy(_rr->r_xmm[6].f, b + 8, 16);
+    memcpy(_rr->r_xmm[7].f, b + 12, 16);
+    eax = out;
+    ecx = pb;
+    edx = pa;
+    esp += 4;
+}

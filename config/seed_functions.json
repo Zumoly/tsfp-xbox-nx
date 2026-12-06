@@ -1,0 +1,1398 @@
+[
+ {
+  "note": "TSFP seeds 12-06: auto from find_missed_funcs (int3 padding, aligned or non-.text pointers), find_after_tables, gap_seeds, imm_seeds; table/case labels removed by find_table_seeds."
+ },
+ {
+  "start": "0x00012A8C",
+  "note": "auto: pointer at 0x00401454 (XGRPH)"
+ },
+ {
+  "start": "0x000189BF",
+  "note": "auto: pointer at 0x003FEF74 (XGRPH)"
+ },
+ {
+  "start": "0x00019292",
+  "note": "auto: pointer at 0x00418510 (XONLINE)"
+ },
+ {
+  "start": "0x0001D016",
+  "note": "auto (find_after_tables.py): code right after a idx table at 0x0001D004 in sub_0001CD90"
+ },
+ {
+  "start": "0x0001F0E8",
+  "note": "auto: pointer at 0x0046C948 (XPP)"
+ },
+ {
+  "start": "0x00020765",
+  "note": "auto: pointer at 0x007EDDAC (DOLBY)"
+ },
+ {
+  "start": "0x00020CB3",
+  "note": "auto: pointer at 0x0043AD00 (XNET)"
+ },
+ {
+  "start": "0x00020CB6",
+  "note": "auto: pointer at 0x00428524 (XONLINE)"
+ },
+ {
+  "start": "0x00020CB8",
+  "note": "auto: pointer at 0x0043DEE0 (XNET)"
+ },
+ {
+  "start": "0x00021A9F",
+  "note": "auto: pointer at 0x007ECDC4 (DOLBY)"
+ },
+ {
+  "start": "0x00022B87",
+  "note": "auto: pointer at 0x0043CDC0 (XNET)"
+ },
+ {
+  "start": "0x00026C8B",
+  "note": "auto: pointer at 0x0043DCFC (XNET)"
+ },
+ {
+  "start": "0x00027045",
+  "note": "auto: pointer at 0x003FA1F8 (XGRPH)"
+ },
+ {
+  "start": "0x00027C1B",
+  "note": "auto: pointer at 0x00412D4C (XONLINE)"
+ },
+ {
+  "start": "0x00028C19",
+  "note": "auto: pointer at 0x004B2BA0 (.rdata)"
+ },
+ {
+  "start": "0x00029087",
+  "note": "auto: pointer at 0x003FB7E0 (XGRPH)"
+ },
+ {
+  "start": "0x000296E9",
+  "note": "auto: pointer at 0x003FDBD8 (XGRPH)"
+ },
+ {
+  "start": "0x0002FA0B",
+  "note": "auto: pointer at 0x004B2B94 (.rdata)"
+ },
+ {
+  "start": "0x0002FC85",
+  "note": "auto: pointer at 0x00438DF0 (XNET)"
+ },
+ {
+  "start": "0x00030160",
+  "note": "auto (imm_seeds): from 0x000301DD"
+ },
+ {
+  "start": "0x00031F38",
+  "note": "auto: pointer at 0x004B2B90 (.rdata)"
+ },
+ {
+  "start": "0x00036A20",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x000370B6",
+  "note": "auto: pointer at 0x0042BB3C (XONLINE)"
+ },
+ {
+  "start": "0x00038E38",
+  "note": "auto: pointer at 0x004B2B84 (.rdata)"
+ },
+ {
+  "start": "0x0003E43D",
+  "note": "auto: pointer at 0x004254FC (XONLINE)"
+ },
+ {
+  "start": "0x0003F888",
+  "note": "auto: pointer at 0x003E04B8 (D3D)"
+ },
+ {
+  "start": "0x0004036C",
+  "note": "auto: pointer at 0x00475C28 (.rdata)"
+ },
+ {
+  "start": "0x00040737",
+  "note": "auto: pointer at 0x00525AD4 (.data)"
+ },
+ {
+  "start": "0x00041E24",
+  "note": "auto: pointer at 0x003D9798 (D3D)"
+ },
+ {
+  "start": "0x00042489",
+  "note": "auto: pointer at 0x003FA6DC (XGRPH)"
+ },
+ {
+  "start": "0x00042C93",
+  "note": "auto: pointer at 0x00473860 (XPP)"
+ },
+ {
+  "start": "0x00043A85",
+  "note": "auto: pointer at 0x004296B0 (XONLINE)"
+ },
+ {
+  "start": "0x000454F6",
+  "note": "auto: pointer at 0x00448DD0 (XMV)"
+ },
+ {
+  "start": "0x00058685",
+  "note": "auto: pointer at 0x0041CF40 (XONLINE)"
+ },
+ {
+  "start": "0x0005A2E9",
+  "note": "auto: pointer at 0x003FCA70 (XGRPH)"
+ },
+ {
+  "start": "0x0005FCF0",
+  "note": "auto: pointer at 0x000D35F8 (.text)"
+ },
+ {
+  "start": "0x00066486",
+  "note": "auto: pointer at 0x00400B1C (XGRPH)"
+ },
+ {
+  "start": "0x0006648B",
+  "note": "auto: pointer at 0x00416094 (XONLINE)"
+ },
+ {
+  "start": "0x0006961E",
+  "note": "auto: pointer at 0x0041190C (DSOUND)"
+ },
+ {
+  "start": "0x0007BD3C",
+  "note": "auto: pointer at 0x0043C9A0 (XNET)"
+ },
+ {
+  "start": "0x0008009B",
+  "note": "auto: pointer at 0x0089C750 (.XTLID)"
+ },
+ {
+  "start": "0x00081414",
+  "note": "auto: pointer at 0x0052ACE0 (.data)"
+ },
+ {
+  "start": "0x0008249E",
+  "note": "auto: pointer at 0x004235D0 (XONLINE)"
+ },
+ {
+  "start": "0x0008C8BB",
+  "note": "auto: pointer at 0x0043E16C (XNET)"
+ },
+ {
+  "start": "0x000A012C",
+  "note": "auto: pointer at 0x004F4AEC (.data)"
+ },
+ {
+  "start": "0x000A0D28",
+  "note": "auto: pointer at 0x00404D14 (XGRPH)"
+ },
+ {
+  "start": "0x000A0D2C",
+  "note": "auto: pointer at 0x00404CB8 (XGRPH)"
+ },
+ {
+  "start": "0x000A0D2D",
+  "note": "auto: pointer at 0x00404B7C (XGRPH)"
+ },
+ {
+  "start": "0x000A0D2E",
+  "note": "auto: pointer at 0x004049F8 (XGRPH)"
+ },
+ {
+  "start": "0x000A0D89",
+  "note": "auto: pointer at 0x0086967C (xbreadfail_it)"
+ },
+ {
+  "start": "0x000A18A0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x000A9C40",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000AAFB0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000AC6D0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000AEC98",
+  "note": "auto: pointer at 0x00432A70 (XNET)"
+ },
+ {
+  "start": "0x000B72E0",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x000D008E",
+  "note": "auto: pointer at 0x0043666C (XNET)"
+ },
+ {
+  "start": "0x000D8BF9",
+  "note": "auto: pointer at 0x0040AF80 (DSOUND)"
+ },
+ {
+  "start": "0x000D902D",
+  "note": "auto: pointer at 0x00411ABC (DSOUND)"
+ },
+ {
+  "start": "0x000DC180",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x000DDC80",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000DE000",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000DE120",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000DED60",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000DF580",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000DFAF0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000DFC30",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x000E00BE",
+  "note": "auto: pointer at 0x0047403C (XPP)"
+ },
+ {
+  "start": "0x000E98F0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x000ECC40",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x000F0AB0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x000F1260",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00111708",
+  "note": "auto: pointer at 0x0052B5A0 (.data)"
+ },
+ {
+  "start": "0x0011B5B0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00131443",
+  "note": "auto: pointer at 0x004189BC (XONLINE)"
+ },
+ {
+  "start": "0x0013DD40",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x0014D156",
+  "note": "auto (find_after_tables.py): code right after a idx table at 0x0014D0F8 in sub_0014CC80"
+ },
+ {
+  "start": "0x0015748E",
+  "note": "auto: pointer at 0x00419DB4 (XONLINE)"
+ },
+ {
+  "start": "0x001595D0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0015BFE8",
+  "note": "auto: pointer at 0x0041335C (XONLINE)"
+ },
+ {
+  "start": "0x001788A0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0017E6F0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00188120",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00188190",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0018A9F0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00191B10",
+  "note": "auto: after int3 padding in .text (inside a detected function) | HW run 2 ICALL miss (12-06)",
+  "observed": true
+ },
+ {
+  "start": "0x00193310",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x0019AF20",
+  "note": "auto (find_after_tables.py): code right after a ptr table at 0x0019AF08 in sub_0019ABE0"
+ },
+ {
+  "start": "0x0019C7E8",
+  "note": "auto: pointer at 0x003D5E94 (D3D)"
+ },
+ {
+  "start": "0x001A148B",
+  "note": "auto: pointer at 0x003DB0D0 (D3D)"
+ },
+ {
+  "start": "0x001A84AE",
+  "note": "auto: pointer at 0x003DA6BC (D3D)"
+ },
+ {
+  "start": "0x001C7E09",
+  "note": "auto (gap_seeds): from 0x001C7E30"
+ },
+ {
+  "start": "0x001C7F65",
+  "note": "auto (gap_seeds): from 0x001C7FE8"
+ },
+ {
+  "start": "0x001C7FB9",
+  "note": "auto (gap_seeds): from 0x001C7FEC"
+ },
+ {
+  "start": "0x001CE68D",
+  "note": "auto (gap_seeds): from 0x001CE694"
+ },
+ {
+  "start": "0x001DDC86",
+  "note": "auto: pointer at 0x003D8544 (D3D)"
+ },
+ {
+  "start": "0x001DF0C0",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x001DFA30",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x001E3810",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x001E3940",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x001E3E10",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x001E3F90",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x001E4ED0",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x001EB880",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x001F1900",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x001F1A00",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0020A8A0",
+  "note": "auto (imm_seeds): from 0x0020C5F2"
+ },
+ {
+  "start": "0x0020D810",
+  "note": "auto (imm_seeds): from 0x002100E4 0x002100E4 0x002100E4 0x002100E4"
+ },
+ {
+  "start": "0x00210D00",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00214450",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00214780",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x00219200",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x002192E0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0021A120",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x00221860",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x002220C0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00224610",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x00224CD0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00226B70",
+  "note": "auto (imm_seeds): from 0x00226E30"
+ },
+ {
+  "start": "0x00226E60",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x0022F090",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00234FB0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0023F700",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x0024D910",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00251940",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00255550",
+  "note": "auto: after int3 padding in .text (inside a detected function)"
+ },
+ {
+  "start": "0x00262FC0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00263150",
+  "note": "auto (find_after_tables.py): code right after a ptr table at 0x0026313C in sub_00262D40"
+ },
+ {
+  "start": "0x00268D30",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0026B420",
+  "note": "auto (imm_seeds): from 0x0026BB07 0x0026C04C"
+ },
+ {
+  "start": "0x0026E9D1",
+  "note": "auto (find_after_tables.py): code right after a idx table at 0x0026E9C0 in sub_0026E150 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00279020",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00280068",
+  "note": "auto: pointer at 0x004B6E04 (.rdata)"
+ },
+ {
+  "start": "0x0028E4F0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0029D190",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0029D2F0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0029EB10",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x002A4010",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x002A4A30",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x002AFE40",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x002B8D40",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x002C1040",
+  "note": "auto (imm_seeds): from 0x002C1BC9"
+ },
+ {
+  "start": "0x002C3500",
+  "note": "auto (imm_seeds): from 0x002C3F80 0x002C3FF4"
+ },
+ {
+  "start": "0x002E6425",
+  "note": "auto: pointer at 0x0047E05C (.rdata)"
+ },
+ {
+  "start": "0x002E7DE9",
+  "note": "auto: pointer at 0x0043162C (XNET)"
+ },
+ {
+  "start": "0x00320024",
+  "note": "auto: pointer at 0x004687F8 (XMV)"
+ },
+ {
+  "start": "0x00320028",
+  "note": "auto: pointer at 0x004AD204 (.rdata)"
+ },
+ {
+  "start": "0x0032002A",
+  "note": "auto: pointer at 0x004AD070 (.rdata)"
+ },
+ {
+  "start": "0x0032009E",
+  "note": "auto: pointer at 0x003DD650 (D3D)"
+ },
+ {
+  "start": "0x00325088",
+  "note": "auto: pointer at 0x003DFF20 (D3D)"
+ },
+ {
+  "start": "0x003250BE",
+  "note": "auto: pointer at 0x003E0E78 (D3D)"
+ },
+ {
+  "start": "0x00325F53",
+  "note": "auto: pointer at 0x004774D0 (.rdata)"
+ },
+ {
+  "start": "0x003268B8",
+  "note": "auto: pointer at 0x003DFF80 (D3D)"
+ },
+ {
+  "start": "0x0035315F",
+  "note": "auto: pointer at 0x005144D0 (.data)"
+ },
+ {
+  "start": "0x00360035",
+  "note": "auto: pointer at 0x004A25EC (.rdata)"
+ },
+ {
+  "start": "0x00360036",
+  "note": "auto: pointer at 0x0045513C (XMV)"
+ },
+ {
+  "start": "0x003790D0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00379380",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x003793B0",
+  "note": "auto: after int3 padding in .text (inside a detected function) | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0039E7E0",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x003A3F00",
+  "note": "auto: pointer at 0x007EE83C (DOLBY)"
+ },
+ {
+  "start": "0x003A6830",
+  "note": "auto: after int3 padding in .text"
+ },
+ {
+  "start": "0x003BF5E9",
+  "note": "auto: pointer at 0x0043167C (XNET)"
+ },
+ {
+  "start": "0x003DC520",
+  "note": "auto: pointer at 0x003DD20C (D3D)"
+ },
+ {
+  "start": "0x003E1898",
+  "note": "auto (imm_seeds): from 0x003D5B51 0x003D5B70 0x003D5B83 0x003D5B99"
+ },
+ {
+  "start": "0x003E18D8",
+  "note": "auto (imm_seeds): from 0x003D5B5B"
+ },
+ {
+  "start": "0x003E19C8",
+  "note": "auto (imm_seeds): from 0x003D5C83"
+ },
+ {
+  "start": "0x003E1D18",
+  "note": "auto (imm_seeds): from 0x003B8C03"
+ },
+ {
+  "start": "0x003E1E48",
+  "note": "auto (imm_seeds): from 0x003DA526"
+ },
+ {
+  "start": "0x003E2000",
+  "note": "auto (imm_seeds): from 0x003DBDE5 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x003E29D0",
+  "note": "auto (imm_seeds): from 0x003DF880"
+ },
+ {
+  "start": "0x003E2A34",
+  "note": "auto (imm_seeds): from 0x003DF71F"
+ },
+ {
+  "start": "0x003EAE83",
+  "note": "auto: pointer at 0x003EAD9C (XGRPH)"
+ },
+ {
+  "start": "0x003FF385",
+  "note": "auto: pointer at 0x003FF048 (XGRPH)"
+ },
+ {
+  "start": "0x004031C8",
+  "note": "auto (imm_seeds): from 0x003E79CD"
+ },
+ {
+  "start": "0x004031D0",
+  "note": "auto (imm_seeds): from 0x003E79C6 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x004031D8",
+  "note": "auto (imm_seeds): from 0x003E79BF"
+ },
+ {
+  "start": "0x004031DC",
+  "note": "auto (imm_seeds): from 0x003E79B8"
+ },
+ {
+  "start": "0x004031E4",
+  "note": "auto (imm_seeds): from 0x003E79B1"
+ },
+ {
+  "start": "0x004031E8",
+  "note": "auto (imm_seeds): from 0x003E79AA"
+ },
+ {
+  "start": "0x004031EC",
+  "note": "auto (imm_seeds): from 0x003E79A3"
+ },
+ {
+  "start": "0x004031F0",
+  "note": "auto (imm_seeds): from 0x003E799C | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x004031F8",
+  "note": "auto (imm_seeds): from 0x003E7995"
+ },
+ {
+  "start": "0x004031FC",
+  "note": "auto (imm_seeds): from 0x003E798E"
+ },
+ {
+  "start": "0x00403200",
+  "note": "auto (imm_seeds): from 0x003E7987 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00403204",
+  "note": "auto (imm_seeds): from 0x003E7980"
+ },
+ {
+  "start": "0x004035F8",
+  "note": "auto (imm_seeds): from 0x003EE197"
+ },
+ {
+  "start": "0x00403604",
+  "note": "auto (imm_seeds): from 0x003EABF7"
+ },
+ {
+  "start": "0x00403610",
+  "note": "auto (imm_seeds): from 0x003EAF7B"
+ },
+ {
+  "start": "0x00403634",
+  "note": "auto (imm_seeds): from 0x003EB1E8"
+ },
+ {
+  "start": "0x0040363C",
+  "note": "auto (imm_seeds): from 0x003EB1BC"
+ },
+ {
+  "start": "0x00403648",
+  "note": "auto (imm_seeds): from 0x003EB123"
+ },
+ {
+  "start": "0x0040364C",
+  "note": "auto (imm_seeds): from 0x003EB0FE"
+ },
+ {
+  "start": "0x00403660",
+  "note": "auto (imm_seeds): from 0x003B62D9 0x003EB070 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00403664",
+  "note": "auto (imm_seeds): from 0x003EBF3E"
+ },
+ {
+  "start": "0x00403670",
+  "note": "auto (imm_seeds): from 0x003EBF8F | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00403688",
+  "note": "auto (imm_seeds): from 0x003EBF68"
+ },
+ {
+  "start": "0x00403698",
+  "note": "auto (imm_seeds): from 0x003FCE18"
+ },
+ {
+  "start": "0x0040369C",
+  "note": "auto (imm_seeds): from 0x003FCDFF"
+ },
+ {
+  "start": "0x004036A0",
+  "note": "auto (imm_seeds): from 0x003FCE7C"
+ },
+ {
+  "start": "0x004036A4",
+  "note": "auto (imm_seeds): from 0x003FCAFD"
+ },
+ {
+  "start": "0x004036C8",
+  "note": "auto (imm_seeds): from 0x003FCF2B"
+ },
+ {
+  "start": "0x00403704",
+  "note": "auto (imm_seeds): from 0x003B6190 0x003EC577"
+ },
+ {
+  "start": "0x00403860",
+  "note": "auto (imm_seeds): from 0x003EDA91 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x004038B8",
+  "note": "auto (imm_seeds): from 0x003ED986"
+ },
+ {
+  "start": "0x00403914",
+  "note": "auto (imm_seeds): from 0x003ED8B3"
+ },
+ {
+  "start": "0x00404228",
+  "note": "auto (imm_seeds): from 0x003F9F6D"
+ },
+ {
+  "start": "0x00404244",
+  "note": "auto (imm_seeds): from 0x003F9F5C"
+ },
+ {
+  "start": "0x004042B0",
+  "note": "auto (imm_seeds): from 0x003F9F19"
+ },
+ {
+  "start": "0x004042B8",
+  "note": "auto (imm_seeds): from 0x003F9F12 0x003FC0C9"
+ },
+ {
+  "start": "0x004042E4",
+  "note": "auto (imm_seeds): from 0x003F9EFF 0x003FC0B3"
+ },
+ {
+  "start": "0x004042EC",
+  "note": "auto (imm_seeds): from 0x003F9EF8 0x003FC0AC"
+ },
+ {
+  "start": "0x00404318",
+  "note": "auto (imm_seeds): from 0x003F9EE5 0x003FC096"
+ },
+ {
+  "start": "0x00404320",
+  "note": "auto (imm_seeds): from 0x003F9EDE 0x003FC08F | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x004043B0",
+  "note": "auto (imm_seeds): from 0x003F9D47 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0040444C",
+  "note": "auto (imm_seeds): from 0x003F9C45"
+ },
+ {
+  "start": "0x00404450",
+  "note": "auto (imm_seeds): from 0x003F9C38 0x003FBDC5 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00404478",
+  "note": "auto (imm_seeds): from 0x003F9C25 0x003FBDAF"
+ },
+ {
+  "start": "0x004044A0",
+  "note": "auto (imm_seeds): from 0x003F9C11 0x003FBD98 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x004044B8",
+  "note": "auto (imm_seeds): from 0x003F9B78"
+ },
+ {
+  "start": "0x00404510",
+  "note": "auto (imm_seeds): from 0x003F99A8 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x00404538",
+  "note": "auto (imm_seeds): from 0x003F9999"
+ },
+ {
+  "start": "0x00404564",
+  "note": "auto (imm_seeds): from 0x003F9984"
+ },
+ {
+  "start": "0x00404578",
+  "note": "auto (imm_seeds): from 0x003F996C 0x003F9CEA"
+ },
+ {
+  "start": "0x00404594",
+  "note": "auto (imm_seeds): from 0x003F989B"
+ },
+ {
+  "start": "0x004045D0",
+  "note": "auto (imm_seeds): from 0x003F97FE"
+ },
+ {
+  "start": "0x00404630",
+  "note": "auto (imm_seeds): from 0x003F97C1 0x003F984D"
+ },
+ {
+  "start": "0x0040463C",
+  "note": "auto (imm_seeds): from 0x003F976E 0x003F9B96 0x003F9BAE 0x003F9BC9"
+ },
+ {
+  "start": "0x00404648",
+  "note": "auto (imm_seeds): from 0x003F9750"
+ },
+ {
+  "start": "0x00404670",
+  "note": "auto (imm_seeds): from 0x003F9745 0x003F9A79 0x003F9B69 0x003F9E23"
+ },
+ {
+  "start": "0x00404684",
+  "note": "auto (imm_seeds): from 0x003F9709"
+ },
+ {
+  "start": "0x004046D8",
+  "note": "auto (imm_seeds): from 0x003F96D8"
+ },
+ {
+  "start": "0x00404A4C",
+  "note": "auto (imm_seeds): from 0x003FC130"
+ },
+ {
+  "start": "0x00404A68",
+  "note": "auto (imm_seeds): from 0x003FC119"
+ },
+ {
+  "start": "0x00404ADC",
+  "note": "auto (imm_seeds): from 0x003FC0D0"
+ },
+ {
+  "start": "0x00404BF0",
+  "note": "auto (imm_seeds): from 0x003FBDD2 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00404BF8",
+  "note": "auto (imm_seeds): from 0x003FBCF3"
+ },
+ {
+  "start": "0x00404C50",
+  "note": "auto (imm_seeds): from 0x003FBB23 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00404C7C",
+  "note": "auto (imm_seeds): from 0x003FBB14"
+ },
+ {
+  "start": "0x00404CA8",
+  "note": "auto (imm_seeds): from 0x003FBAFF"
+ },
+ {
+  "start": "0x00404CBC",
+  "note": "auto (imm_seeds): from 0x003FBAE7 0x003FBE77"
+ },
+ {
+  "start": "0x00404CD8",
+  "note": "auto (imm_seeds): from 0x003FBA16"
+ },
+ {
+  "start": "0x00404D18",
+  "note": "auto (imm_seeds): from 0x003FB979"
+ },
+ {
+  "start": "0x00404D7C",
+  "note": "auto (imm_seeds): from 0x003FB93C 0x003FB9C8"
+ },
+ {
+  "start": "0x00404D88",
+  "note": "auto (imm_seeds): from 0x003FB8E9 0x003FBD14 0x003FBD2F 0x003FBD4D"
+ },
+ {
+  "start": "0x00404D94",
+  "note": "auto (imm_seeds): from 0x003FB8CE"
+ },
+ {
+  "start": "0x00404DBC",
+  "note": "auto (imm_seeds): from 0x003FB8C0 0x003FBBF4 0x003FBCE4 0x003FBFC8"
+ },
+ {
+  "start": "0x00404DD4",
+  "note": "auto (imm_seeds): from 0x003FB884"
+ },
+ {
+  "start": "0x00404E2C",
+  "note": "auto (imm_seeds): from 0x003FB857"
+ },
+ {
+  "start": "0x00404FC8",
+  "note": "auto (imm_seeds): from 0x003FCE95"
+ },
+ {
+  "start": "0x00404FDC",
+  "note": "auto (imm_seeds): from 0x003FCD57"
+ },
+ {
+  "start": "0x00405030",
+  "note": "auto (imm_seeds): from 0x003FCC58 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x0040503C",
+  "note": "auto (imm_seeds): from 0x003FCC3F"
+ },
+ {
+  "start": "0x00405048",
+  "note": "auto (imm_seeds): from 0x003FCC26"
+ },
+ {
+  "start": "0x00405054",
+  "note": "auto (imm_seeds): from 0x003FCC0D"
+ },
+ {
+  "start": "0x00405060",
+  "note": "auto (imm_seeds): from 0x003FCBF4"
+ },
+ {
+  "start": "0x004050AC",
+  "note": "auto (imm_seeds): from 0x003FCA53"
+ },
+ {
+  "start": "0x004050B0",
+  "note": "auto (imm_seeds): from 0x003FD2FC"
+ },
+ {
+  "start": "0x004050C4",
+  "note": "auto (imm_seeds): from 0x003FD380"
+ },
+ {
+  "start": "0x004050DC",
+  "note": "auto (imm_seeds): from 0x003FD938"
+ },
+ {
+  "start": "0x004050F8",
+  "note": "auto (imm_seeds): from 0x003FD92B"
+ },
+ {
+  "start": "0x0040511C",
+  "note": "auto (imm_seeds): from 0x003FD907"
+ },
+ {
+  "start": "0x0040514C",
+  "note": "auto (imm_seeds): from 0x003FD683"
+ },
+ {
+  "start": "0x00405150",
+  "note": "auto (imm_seeds): from 0x003FD674 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00405158",
+  "note": "auto (imm_seeds): from 0x003FD665"
+ },
+ {
+  "start": "0x00405160",
+  "note": "auto (imm_seeds): from 0x003FD53A"
+ },
+ {
+  "start": "0x00405168",
+  "note": "auto (imm_seeds): from 0x003FD51F"
+ },
+ {
+  "start": "0x00405170",
+  "note": "auto (imm_seeds): from 0x003FD510"
+ },
+ {
+  "start": "0x00405178",
+  "note": "auto (imm_seeds): from 0x003FD501"
+ },
+ {
+  "start": "0x0040520C",
+  "note": "auto (imm_seeds): from 0x003FD9C6"
+ },
+ {
+  "start": "0x00405298",
+  "note": "auto (imm_seeds): from 0x003FDFEC"
+ },
+ {
+  "start": "0x0040529C",
+  "note": "auto (imm_seeds): from 0x003FDFD3"
+ },
+ {
+  "start": "0x004052A0",
+  "note": "auto (imm_seeds): from 0x003FDFBA"
+ },
+ {
+  "start": "0x004052A4",
+  "note": "auto (imm_seeds): from 0x003FDFA1"
+ },
+ {
+  "start": "0x004052AC",
+  "note": "auto (imm_seeds): from 0x003FDF88"
+ },
+ {
+  "start": "0x004052B4",
+  "note": "auto (imm_seeds): from 0x003FDF69"
+ },
+ {
+  "start": "0x00405318",
+  "note": "auto (imm_seeds): from 0x003FDC2F"
+ },
+ {
+  "start": "0x00405554",
+  "note": "auto (imm_seeds): from 0x003FFFD3"
+ },
+ {
+  "start": "0x004055AC",
+  "note": "auto (imm_seeds): from 0x0040012F 0x0040012F"
+ },
+ {
+  "start": "0x00405A98",
+  "note": "auto (imm_seeds): from 0x00401E43"
+ },
+ {
+  "start": "0x00405AA0",
+  "note": "auto (imm_seeds): from 0x00402AEA"
+ },
+ {
+  "start": "0x00411090",
+  "note": "auto (imm_seeds): from 0x00409D54"
+ },
+ {
+  "start": "0x00412150",
+  "note": "auto (imm_seeds): from 0x004098B0 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00412160",
+  "note": "auto (imm_seeds): from 0x00409892 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x004121A4",
+  "note": "auto (imm_seeds): from 0x00408C4E"
+ },
+ {
+  "start": "0x004121BC",
+  "note": "auto (imm_seeds): from 0x00409D59"
+ },
+ {
+  "start": "0x004121E0",
+  "note": "auto (imm_seeds): from 0x00408E0A | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0041220C",
+  "note": "auto (imm_seeds): from 0x00408DF4"
+ },
+ {
+  "start": "0x00412254",
+  "note": "auto (imm_seeds): from 0x00407B9A"
+ },
+ {
+  "start": "0x0041234C",
+  "note": "auto (imm_seeds): from 0x0040D20F"
+ },
+ {
+  "start": "0x00412380",
+  "note": "auto (imm_seeds): from 0x0040EB25 | un-forced 12-06: its split made new unresolved stubs (build 04 regression)"
+ },
+ {
+  "start": "0x004123C8",
+  "note": "auto (imm_seeds): from 0x0040EB9C"
+ },
+ {
+  "start": "0x004123F8",
+  "note": "auto (imm_seeds): from 0x0040EA0F"
+ },
+ {
+  "start": "0x00412420",
+  "note": "auto (imm_seeds): from 0x0040FAC9"
+ },
+ {
+  "start": "0x00412454",
+  "note": "auto (imm_seeds): from 0x004109B9"
+ },
+ {
+  "start": "0x0041247C",
+  "note": "auto (imm_seeds): from 0x00409911"
+ },
+ {
+  "start": "0x00412480",
+  "note": "auto (imm_seeds): from 0x0040991C | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00412484",
+  "note": "auto (imm_seeds): from 0x0040C74C"
+ },
+ {
+  "start": "0x00412488",
+  "note": "auto (imm_seeds): from 0x0040C757"
+ },
+ {
+  "start": "0x0041248C",
+  "note": "auto (imm_seeds): from 0x0040A506"
+ },
+ {
+  "start": "0x00412490",
+  "note": "auto (imm_seeds): from 0x0040A50D | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00412494",
+  "note": "auto (imm_seeds): from 0x0040C111"
+ },
+ {
+  "start": "0x004124B4",
+  "note": "auto (imm_seeds): from 0x00406A0D 0x00406AC9 0x00406BB1 0x00406BE9"
+ },
+ {
+  "start": "0x004124D0",
+  "note": "auto (imm_seeds): from 0x0040A07A | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0041B594",
+  "note": "auto: pointer at 0x0041DC5C (XONLINE)"
+ },
+ {
+  "start": "0x00421E76",
+  "note": "auto: pointer at 0x007F2D70 (XON_RD)"
+ },
+ {
+  "start": "0x0044D092",
+  "note": "auto (imm_seeds): from 0x0044B2E6 0x0044B95F"
+ },
+ {
+  "start": "0x0044D108",
+  "note": "auto (imm_seeds): from 0x00446526"
+ },
+ {
+  "start": "0x0044D148",
+  "note": "auto (imm_seeds): from 0x00446515"
+ },
+ {
+  "start": "0x0044D188",
+  "note": "auto (imm_seeds): from 0x0044653F"
+ },
+ {
+  "start": "0x0044D1C8",
+  "note": "auto (imm_seeds): from 0x00447193"
+ },
+ {
+  "start": "0x0044D208",
+  "note": "auto (imm_seeds): from 0x004471F3"
+ },
+ {
+  "start": "0x0044D22C",
+  "note": "auto (imm_seeds): from 0x0044725B"
+ },
+ {
+  "start": "0x0044D250",
+  "note": "auto (imm_seeds): from 0x00446ACE"
+ },
+ {
+  "start": "0x0044DA50",
+  "note": "auto (imm_seeds): from 0x00446A2E 0x004477FF"
+ },
+ {
+  "start": "0x0044DF98",
+  "note": "auto (imm_seeds): from 0x00446A37 0x00447808"
+ },
+ {
+  "start": "0x0044EB30",
+  "note": "auto (imm_seeds): from 0x00446A3E 0x0044780F | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0044F3C0",
+  "note": "auto (imm_seeds): from 0x00447821"
+ },
+ {
+  "start": "0x00450290",
+  "note": "auto (imm_seeds): from 0x00447838 | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x00451290",
+  "note": "auto (imm_seeds): from 0x0044775E"
+ },
+ {
+  "start": "0x00451B68",
+  "note": "auto (imm_seeds): from 0x00447767"
+ },
+ {
+  "start": "0x004520A0",
+  "note": "auto (imm_seeds): from 0x00447770"
+ },
+ {
+  "start": "0x00453D78",
+  "note": "auto (imm_seeds): from 0x0044783F"
+ },
+ {
+  "start": "0x004541C8",
+  "note": "auto (imm_seeds): from 0x00447846"
+ },
+ {
+  "start": "0x00454618",
+  "note": "auto (imm_seeds): from 0x00447828"
+ },
+ {
+  "start": "0x00454A68",
+  "note": "auto (imm_seeds): from 0x0044782F"
+ },
+ {
+  "start": "0x00461905",
+  "note": "auto (imm_seeds): from 0x00294AAD 0x00294AB9"
+ },
+ {
+  "start": "0x00467F7F",
+  "note": "auto (imm_seeds): from 0x000ED72D"
+ },
+ {
+  "start": "0x0046C2B4",
+  "note": "auto: pointer at 0x0046C48C (XMV)"
+ },
+ {
+  "start": "0x0046C2D4",
+  "note": "auto: pointer at 0x0046C494 (XMV)"
+ },
+ {
+  "start": "0x0046C684",
+  "note": "auto (imm_seeds): from 0x0046CF6C 0x0046E0D3 0x0046E108"
+ },
+ {
+  "start": "0x0046C6AC",
+  "note": "auto (imm_seeds): from 0x0046CA30 0x0046E520"
+ },
+ {
+  "start": "0x0046C6B8",
+  "note": "auto (imm_seeds): from 0x0046D7DA 0x0046D90A 0x0046D928 0x0046D9EB"
+ },
+ {
+  "start": "0x0046C6E0",
+  "note": "auto (imm_seeds): from 0x000258C5 0x000259D4 0x0018FEC1 0x003B568F | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0046C75C",
+  "note": "auto (imm_seeds): from 0x0018FEE9 0x00190351 0x001903CF"
+ },
+ {
+  "start": "0x0046C83C",
+  "note": "auto (imm_seeds): from 0x0046D0DB"
+ },
+ {
+  "start": "0x0046C894",
+  "note": "auto (imm_seeds): from 0x0002FB03 0x0018FEDD 0x00385A7B 0x003878A5"
+ },
+ {
+  "start": "0x0046C8A0",
+  "note": "auto (imm_seeds): from 0x0002FB0D 0x0018FED1 0x00385A8A 0x003878CC | un-forced 12-06 (build 04 regression; force only with HW evidence)"
+ },
+ {
+  "start": "0x0046C8AC",
+  "note": "auto (imm_seeds): from 0x0046D753 0x004752EB"
+ },
+ {
+  "start": "0x0046C8F4",
+  "note": "auto (imm_seeds): from 0x0046D791"
+ },
+ {
+  "start": "0x0046D30B",
+  "note": "auto: pointer at 0x0046C854 (XPP)"
+ },
+ {
+  "start": "0x0046DE43",
+  "note": "auto: pointer at 0x0046C6FC (XPP)"
+ },
+ {
+  "start": "0x00470F3D",
+  "note": "auto: pointer at 0x0046C7B8 (XPP)"
+ },
+ {
+  "start": "0x00470F8F",
+  "note": "auto: pointer at 0x0046C800 (XPP)"
+ },
+ {
+  "start": "0x00471383",
+  "note": "auto: pointer at 0x0046C818 (XPP)"
+ },
+ {
+  "start": "0x004719A2",
+  "note": "auto: pointer at 0x0046C814 (XPP)"
+ },
+ {
+  "start": "0x00472CE5",
+  "note": "auto: pointer at 0x0046C858 (XPP)"
+ },
+ {
+  "start": "0x0046C904",
+  "note": "HW run 1 ICALL miss: XPP, push ebp after data; pointer at 0x0046C6F4 (12-06)"
+ }
+]
