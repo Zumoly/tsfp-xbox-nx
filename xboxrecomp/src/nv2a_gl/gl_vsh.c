@@ -372,7 +372,7 @@ static const char s_vk_clip_clamp[] =
      * the vertex gets a finite place and vBad = 1; vBad interpolates above 0
      * over every triangle that has such a vertex, and the fragment shader
      * (gl_psh.c) discards there, so the whole triangle is dropped. */
-    "    if (any(isnan(r)) || any(isinf(r))) { vBad = 1.0; return vec4(0.0, 0.0, 0.5, 1.0); }\n"
+    "    if (any(isnan(vec4(sw, w))) || any(isinf(vec4(sw, w))) || any(isnan(r)) || any(isinf(r))) { vBad = 1.0; return vec4(0.0, 0.0, 0.5, 1.0); }\n"
     "    vBad = 0.0;\n"
     "    return r;\n"
     "}\n";
@@ -395,7 +395,7 @@ static const char s_vk_clip_free[] =
      * the vertex gets a finite place and vBad = 1; vBad interpolates above 0
      * over every triangle that has such a vertex, and the fragment shader
      * (gl_psh.c) discards there, so the whole triangle is dropped. */
-    "    if (any(isnan(r)) || any(isinf(r))) { vBad = 1.0; return vec4(0.0, 0.0, 0.5, 1.0); }\n"
+    "    if (any(isnan(vec4(sw, w))) || any(isinf(vec4(sw, w))) || any(isnan(r)) || any(isinf(r))) { vBad = 1.0; return vec4(0.0, 0.0, 0.5, 1.0); }\n"
     "    vBad = 0.0;\n"
     "    return r;\n"
     "}\n";
@@ -490,7 +490,7 @@ const char *nv2a_gl_vsh_prelude(void)
     "    oT0 = oT1 = oT2 = oT3 = vec4(0.0, 0.0, 0.0, 1.0);\n" \
     set_ib \
     "    nv2a_program();\n" \
-    "    float w = abs(oPos.w) < 1e-6 ? 1e-6 : oPos.w;\n" \
+    "    float w = abs(oPos.w) < 1e-6 ? (oPos.w < 0.0 ? -1e-6 : 1e-6) : oPos.w;\n" \
     "    vec3 s = vec3(oPos.xy * u_aa, oPos.z);\n" \
     "    gl_Position = nv2a_clip(s * w, w);\n" \
     "    nv2a_vz(oPos.z * u_surf.z);\n" \
@@ -516,7 +516,7 @@ const char *nv2a_gl_vsh_fixed(void)
         "    if (u_xform == 1) {\n"
         "        vec4 clip = vec4(dot(u_m[0], v0), dot(u_m[1], v0),\n"
         "                         dot(u_m[2], v0), dot(u_m[3], v0));\n"
-        "        float w = abs(clip.w) < 1e-6 ? 1e-6 : clip.w;\n"
+        "        float w = abs(clip.w) < 1e-6 ? (clip.w < 0.0 ? -1e-6 : 1e-6) : clip.w;\n"
         "        vec3 sw = clip.xyz + u_vpoff.xyz * w;\n"
         "        sw.xy *= u_aa;\n"
         "        gl_Position = nv2a_clip(sw, w);\n"
