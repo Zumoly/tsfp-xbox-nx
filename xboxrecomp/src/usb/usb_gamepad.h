@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-#define USB_GAMEPADS 2
+#define USB_GAMEPADS 4
 
 /* USB setup packet, as it arrives in a SETUP transfer's buffer. */
 typedef struct {
@@ -70,7 +70,7 @@ void usb_gamepad_reset(int dev);
 
 /* Whether a host pad is there to drive `dev`. Pad 0 always is (the device
  * is plugged whether or not a host pad is); the others follow the host pad
- * (or RECOMP_PAD2_SCRIPT for pad 1), so the title sees them come and go. */
+ * (or RECOMP_PAD2_SCRIPT .. RECOMP_PAD4_SCRIPT), so the title sees them come and go. */
 int usb_gamepad_connected(int dev);
 
 #endif /* XBOX_USB_GAMEPAD_H */

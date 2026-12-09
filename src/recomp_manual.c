@@ -229,7 +229,7 @@ static void axis_hist(uint32_t ra, uint32_t axis, double v)
 
 void sub_00042970(void)
 {
-    uint32_t ra = MEM32(esp), axis = MEM32(esp + 8);
+    uint32_t ra = MEM32(esp), player = MEM32(esp + 4), axis = MEM32(esp + 8);
     if (ra == 0x000D2875u || ra == 0x000D289Au)
         s_ctl_branch = 1;
     else if (ra == 0x000D267Fu || ra == 0x000D268Du)
@@ -237,7 +237,9 @@ void sub_00042970(void)
     else if (ra == 0x000D253Au || ra == 0x000D2548u)
         s_ctl_branch = 3;
     sub_00042970_gen();
-    if (axis == 3 || axis == 4) {
+    /* Pad 1's gyro is for the player pad 1 plays (0x6B93C0: player -> Xbox
+     * port, pad 1 on port 0), not for everyone in split screen. */
+    if ((axis == 3 || axis == 4) && player < 4 && MEM32(0x6B93C0 + player * 4) == 0) {
         double *v = &g_fp_stack[g_fp_top & 7];
         int i = axis - 3;
         axis_hist(ra, axis, *v);

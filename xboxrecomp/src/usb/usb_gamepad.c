@@ -315,12 +315,12 @@ static uint8_t synthetic_buttons(void)
  * Buttons, joined with '+': up down left right start back lthumb rthumb
  * (digital), a b x y black white lt rt (analog, pressed fully) and lsl lsr
  * lsu lsd (left stick fully left/right/up/down), rsl rsr rsu rsd (right stick).
- * Up to 64 steps. RECOMP_PAD2_SCRIPT drives the second pad the same way
- * (and keeps it plugged in), with times from the first pad's first read. */
+ * Up to 64 steps. RECOMP_PAD2_SCRIPT .. RECOMP_PAD4_SCRIPT drive the other pads the
+ * same way (and keep them plugged in), with times from the first pad's first read. */
 #define PAD_SCRIPT_MAX 64
 typedef struct { unsigned at, hold; uint8_t digital; uint8_t analog; uint8_t stick; } PadStep;
 static PadStep s_script_steps[USB_GAMEPADS][PAD_SCRIPT_MAX];
-static int s_script_count[USB_GAMEPADS] = { -1, -1 };
+static int s_script_count[USB_GAMEPADS] = { -1, -1, -1, -1 };
 static unsigned long s_script_t0;
 
 static void pad_script_parse(int dev)
@@ -337,7 +337,10 @@ static void pad_script_parse(int dev)
         { "lsl", 0, 0, 1 }, { "lsr", 0, 0, 2 }, { "lsu", 0, 0, 4 }, { "lsd", 0, 0, 8 },
         { "rsl", 0, 0, 16 }, { "rsr", 0, 0, 32 }, { "rsu", 0, 0, 64 }, { "rsd", 0, 0, 128 },
     };
-    const char *spec = getenv(dev ? "RECOMP_PAD2_SCRIPT" : "RECOMP_PAD_SCRIPT");
+    static const char *const vars[USB_GAMEPADS] = {
+        "RECOMP_PAD_SCRIPT", "RECOMP_PAD2_SCRIPT", "RECOMP_PAD3_SCRIPT", "RECOMP_PAD4_SCRIPT",
+    };
+    const char *spec = getenv(vars[dev]);
     const char *p = spec;
 
     n = 0;
@@ -655,8 +658,8 @@ static uint16_t s_pulse_l[USB_GAMEPADS], s_pulse_r[USB_GAMEPADS];
 static void rumble_send(int dev)
 {
     static int trace = -1;
-    static uint16_t last_l[USB_GAMEPADS] = { 0xFFFF, 0xFFFF };
-    static uint16_t last_r[USB_GAMEPADS] = { 0xFFFF, 0xFFFF };
+    static uint16_t last_l[USB_GAMEPADS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+    static uint16_t last_r[USB_GAMEPADS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
     XBOX_VIBRATION vib;
 
     if (s_pulse_end[dev] && (long)(GetTickCount() - s_pulse_end[dev]) >= 0)

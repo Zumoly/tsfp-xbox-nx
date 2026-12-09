@@ -24,6 +24,7 @@ Tested on a real Switch (handheld):
 | First campaign mission | The intermittent dark polygon near the crashed ship is fixed. Verified on a physical Switch with build 15. |
 | Gyro aim | works on hardware while zoomed: R3 or L toggles it (sensitivity and flips in the port menu, **−** and **+** together) |
 | Cheats menu | off; `CLX_CHEATS=1` in `clx_env.txt` turns on a test list (unlock everything, untested) |
+| Local split screen | up to four controllers (four pads checked in a PC test build, not yet on a Switch); gyro is player 1 only |
 | Network multiplayer, Xbox Live | no |
 
 ## What you need
@@ -64,6 +65,9 @@ been re-run end to end for TSFP from a fresh clone. Reports are welcome.
 
 ## Controls
 
+- **Players**: each controller is a player in the order it connects, up to four. The
+  console's attached Joy-Cons count as one. `RECOMP_NX_JOYCON=single` in `clx_env.txt` makes
+  each detached Joy-Con its own sideways pad (one stick, so no aiming).
 - **− and + together**: opens the port menu, at any time in game. It has the render scale,
   aspect, FXAA, FPS counter, volume, and gyro sensitivity and axis flips.
   While the menu is open the game gets no input. **−** or **B** closes it and saves

@@ -114,9 +114,9 @@ static void wr32(uint32_t va, uint32_t v);
 #define PORT_W_PPS_SET_POWER    0x00000100u   /* SetPortPower                */
 #define PORT_W_CLEAR_POWER      0x00000200u   /* ClearPortPower              */
 
-/* The MCPX gives each controller a small root hub. Two ports apiece covers
- * the console's four front sockets, which is what a title enumerates over. */
-#define OHCI_PORTS              2
+/* The console's four front sockets are root ports of the first controller,
+ * wired 3, 4, 1, 2 (socket 1 is root port 3): s_dev_port's defaults. */
+#define OHCI_PORTS              4
 
 /* Passes this thread will keep an interrupt back while the guest is at
  * DISPATCH_LEVEL or above. One pass is the OHCI_TICK_MS (4 ms) loop tick, so
@@ -163,8 +163,8 @@ static OhciController s_hc[2];
  * it starts from decides whether a pad shows up as player 1 or player 3 --
  * a mapping worth finding by measurement, not by assertion. */
 static int s_device_hc;
-/* Downstream ports the root hub reports in HcRhDescriptorA. Two is what the
- * MCPX's own hubs have; RECOMP_USB_NDP exists because which slot XAPI gives a
+/* Downstream ports the root hub reports in HcRhDescriptorA. Four, one
+ * per front socket; RECOMP_USB_NDP exists because which slot XAPI gives a
  * pad is decided somewhere in here and the mapping is worth measuring. */
 static unsigned s_ndp = OHCI_PORTS;
 static void ohci_dev_reset(unsigned port);   /* a bus reset on that port */
@@ -1110,7 +1110,7 @@ static DWORD WINAPI ohci_thread(LPVOID unused)
     unsigned held_off = 0;
     int      held_off_warned = 0, held_off_forced = 0;
     unsigned last_ack = 0;
-    unsigned hotplug_tick = 0;
+    unsigned hotplug_tick = 0, settle = 0;
 
     (void)unused;
     xbox_guest_pin(1);             /* the ISR runs guest code: guest core, above it */
@@ -1166,10 +1166,23 @@ static DWORD WINAPI ohci_thread(LPVOID unused)
         if (plugged && s_ndev > 1 && ++hotplug_tick >= 250u / OHCI_TICK_MS
                 && usb_gamepad_address(0)) {
             unsigned d;
+            int busy = 0;
             hotplug_tick = 0;
+            /* A pad plugged last time and not addressed yet: let the driver
+             * finish with it first, up to 3 s. */
+            for (d = 1; d < s_ndev; d++)
+                if (s_dev_plugged[d] && !usb_gamepad_address((int)d))
+                    busy = 1;
+            settle = busy ? settle + 1 : 0;
+            if (settle > 12)
+                busy = 0;
             for (d = 1; d < s_ndev; d++) {
                 int want = usb_gamepad_connected((int)d);
                 if (want != s_dev_plugged[d]) {
+                    if (want && busy)
+                        continue;
+                    busy = 1;           /* one arrival per pass */
+                    settle = 0;
                     ohci_plug(hc, d, want);
                     fprintf(stderr, "  [OHCI%d] pad %u %s port %u\n",
                             hc->index, d + 1,
@@ -1363,20 +1376,33 @@ void xbox_OhciInit(void)
     }
     {
         /* Which port a pad appears on decides which player XAPI makes it,
-         * and a title that reads "player 1" looks at slot 0. RECOMP_USB_PORT
-         * (pad 1) and RECOMP_USB_PORT2 (pad 2) pick them, 0-based, so the
-         * mapping can be found by measurement rather than assumed.
-         * RECOMP_USB_PADS=1 leaves the second pad out. */
-        const char *p1 = getenv("RECOMP_USB_PORT");
-        const char *p2 = getenv("RECOMP_USB_PORT2");
+         * and a title that reads "player 1" looks at slot 0. The defaults
+         * are the console's wiring (players 1-4 = root ports 3, 4, 1, 2).
+         * RECOMP_USB_PORT (pad 1) and RECOMP_USB_PORT2 .. PORT4 pick them,
+         * 0-based; a port out of range or taken gives way to the first free
+         * one. RECOMP_USB_PADS=1..4 limits how many pads there can be. */
+        static const char *const vars[USB_GAMEPADS] = {
+            "RECOMP_USB_PORT", "RECOMP_USB_PORT2", "RECOMP_USB_PORT3", "RECOMP_USB_PORT4",
+        };
+        static const unsigned wiring[USB_GAMEPADS] = { 2u, 3u, 0u, 1u };
         const char *np = getenv("RECOMP_USB_PADS");
-        s_dev_port[0] = p1 ? (unsigned)atoi(p1) : 0u;
-        if (s_dev_port[0] >= s_ndp) s_dev_port[0] = s_ndp - 1u;
-        s_dev_port[1] = p2 ? (unsigned)atoi(p2) : (s_dev_port[0] ? 0u : 1u);
-        s_ndev = (np && atoi(np) == 1) ? 1u : 2u;
-        if (s_ndp < 2 || s_dev_port[1] >= s_ndp || s_dev_port[1] == s_dev_port[0])
-            s_ndev = 1;
-        s_ctrl[0].len = s_ctrl[1].len = -1;
+        int most = np ? atoi(np) : USB_GAMEPADS;
+        unsigned d, used = 0;
+
+        if (most < 1 || most > USB_GAMEPADS)
+            most = USB_GAMEPADS;
+        s_ndev = (unsigned)most < s_ndp ? (unsigned)most : s_ndp;
+        for (d = 0; d < USB_GAMEPADS; d++)
+            s_ctrl[d].len = -1;
+        for (d = 0; d < s_ndev; d++) {
+            const char *e = getenv(vars[d]);
+            unsigned p = e ? (unsigned)atoi(e) : s_ndp == 4u ? wiring[d] : d;
+
+            if (p >= s_ndp || (used & (1u << p)))
+                for (p = 0; used & (1u << p); p++) { }
+            used |= 1u << p;
+            s_dev_port[d] = p;
+        }
     }
     ohci_reset(&s_hc[0], XBOX_OHCI0_BASE, 0);
     ohci_reset(&s_hc[1], XBOX_OHCI1_BASE, 1);
