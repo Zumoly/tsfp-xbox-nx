@@ -24,7 +24,7 @@ Tested on a real Switch (handheld):
 | First campaign mission | The intermittent dark polygon near the crashed ship is fixed. Verified on a physical Switch with build 15. |
 | Gyro aim | works on hardware while zoomed: R3 or L toggles it (sensitivity and flips in the port menu, **−** and **+** together) |
 | Cheats menu | off; `CLX_CHEATS=1` in `clx_env.txt` turns on a test list (unlock everything, untested) |
-| Local split screen | up to four controllers (four pads checked in a PC test build, not yet on a Switch); gyro is player 1 only |
+| Local split screen | works on hardware, up to four controllers; gyro is player 1 only |
 | Network multiplayer, Xbox Live | no |
 
 ## What you need
